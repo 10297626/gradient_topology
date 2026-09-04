@@ -1,9 +1,8 @@
-#Primeiro passo do protocolo
-#Criar código para analise de uma dada matriz
+# GRADIENT TOPOLOGY PROTOCOL ###################################################
+# General instructions #########################################################
 
 
-
-#Passo 0: Organizando o espaço
+# Setting the stage ############################################################
 
 #Delete all previous objects
 rm(list= ls())
@@ -36,10 +35,26 @@ for (folder in c("Data", "Figures", "Results")) {
   }
 }
 
-data <- as.matrix(read.csv2(here::here("Data", "fonseca&ganade.csv"), row.names = 1 ))
-data
+save.image(here::here("Results/01setting_the_stage.RData"))
+#load(here::here("Results/01setting_the_stage.RData"))
 
-#Inspect the matrix
+
+
+# The network ##################################################################
+
+
+# Import the example network from Fonseca & Ganade. (1996, British Ecological 
+# Society: https://doi.org/10.2307/5880) as a matrix. The network represents
+# ant-myrmecophyte associations in a Central Amazon tropical rainforest,
+# organized  according to partner similarity.
+
+# The original matrix was altered so that the species name and genus were in the
+# same cell. This way the first row has the ants species and the first column 
+# the plant species
+data <- as.matrix(read.csv2(here::here("Data", "fonseca&ganade.csv"), row.names = 1 ))
+
+
+#Inspect the matrix object
 class(data)
 dim(data)
 min(data)
@@ -47,7 +62,22 @@ max(data)
 data
 
 
+#Convert the network from matrix into igraph format
+data2 <- graph_from_biadjacency_matrix(data, directed = F, weighted = TRUE) 
 
+#Inspect the igraph object
+class(data2)
+data2
+vertex_attr(data2)
+edge_attr(data2)
+
+
+
+## Plot the matrix ####
+
+
+#Sort and plot the matrix in a way that facilitates visualizing the compound
+#topology, if the network is really structured in that way.
 png(filename = "Figures/matrix.png", res= 300, height= 3000, width= 3500)
 par(mfrow=c(1,1),mar=c(1,1,1,5))
 
@@ -58,10 +88,76 @@ visweb(data,
 par(mfrow=c(1,1))
 dev.off()
 
-#C - score
-obs_cscores <- grouplevel(data, index = "C score")
-obs_low <- obs_cscores[2]
-obs_high <- obs_cscores[1]
+
+## Plot the network ####
+
+
+#Set the plotting layout of the graph
+set.seed(123)
+lay1 <- layout_nicely(data2)
+
+#Set edge attributes
+E(data2)$width = E(data2)$weight/5+1
+
+# Set vertex shapes 
+# Rows = Plants (circles), Columns = Ants (squares)
+shape_map <- c("Plants" = "circle", "Ants" = "square")
+V(data2)$shape <- ifelse(V(data2)$type, "circle", "square")
+
+
+#Calculate modularity (DIRTLPAwb+) and save the output
+set.seed(123)
+Mod <- computeModules(data, method = "Beckett")
+modules <- module2constraints(Mod)
+df <- data.frame(vertices = c(rownames(data), colnames(data)),
+                 modules = modules)
+mod_vec <- setNames(df$modules, df$vertices)
+group_list <- split(df$vertices, df$modules)
+
+#Set vertex colors by module
+colors <- rainbow(length(group_list), s = 1, v = 0.8)
+V(data2)$color <- colors[mod_vec[V(data2)$name]]
+clouds <- colors
+
+#Set edge colors by module
+v1 <- mod_vec[as_ids(head_of(data2, E(data2)))]
+v2 <- mod_vec[as_ids(tail_of(data2, E(data2)))]
+E(data2)$color <- ifelse(v1 == v2,
+                         adjustcolor(colors[v1], alpha.f = 0.3),
+                         adjustcolor("grey", alpha.f = 0.3))
+
+
+#Plot the network using a force-directed algorithm, which highlights modularity
+#and centrality in the network, facilitating the visualization of different 
+#archetypical topologies
+png(filename = "Figures/network.png", res= 300, height= 3000, width= 4000)
+par(mfrow=c(1,1),mar=c(1,1,1,5))
+
+plot(data2,
+     layout = lay1,
+     vertex.size = 7.5,
+     vertex.label = V(data2)$name,
+     vertex.label.color = "white",
+     vertex.label.cex = 0.4,
+     vertex.frame.color = NA,
+     edge.width = E(data2)$width,
+     edge.color = E(data2)$color,
+     edge.curved = 0.3,
+     mark.groups = group_list,
+     mark.col = adjustcolor(clouds, alpha.f = 0.2),
+     mark.border = adjustcolor(clouds, alpha.f = 0.2))
+
+
+legend(x = 1.0, y = 1.0, legend = names(shape_map),
+       pch = c(19, 15), title = "Class",
+       text.col = "gray20", title.col = "black",
+       box.lwd = 0, cex = 2, col = "grey", bg = NA)
+
+par(mfrow=c(1,1))
+dev.off()
+
+save.image(here::here("Results/02the_network.RData"))
+#load(here::here("Results/02the_network.RData"))
 
 
 # Null models ##################################################################
@@ -73,9 +169,8 @@ obs_high <- obs_cscores[1]
 # mean longer calculation time or even computer crash. Check your computer's
 # processing power, operating memory (RAM), and storage capacity before setting
 # the number of permutations to be used. Start small.
-
 #Set the number of permutations to be used in all null model analyses.
-permutations <- 1000
+permutations <- 2000
 
 #Set seed
 set.seed(123)
@@ -93,7 +188,7 @@ for (i in seq_len(permutations)) {
   
   message(sprintf("Generating null model %d of %d...", i, permutations))
   
-  nulls[[i]] <- nullmodel(data, N = 1, method = "r2dtable")[[1]]
+  nulls[[i]] <- nullmodel(data, N = 1, method = "vaznull")[[1]]
   
   iteration_end <- Sys.time()
   iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
@@ -115,6 +210,14 @@ message(sprintf("Total time to generate all null models: %.2f minutes.", total_t
 save.image(here::here("Results/03null_models.RData"))
 #load(here::here("Results/03null_models.RData"))
 
+
+##############################################################################
+
+#Gradient Topology
+#C - score
+obs_cscores <- grouplevel(data, index = "C score")
+obs_low <- obs_cscores[2]
+obs_high <- obs_cscores[1]
 
 ## Null models ####
 
@@ -349,12 +452,8 @@ k  <- seq_along(s)
 # Observed slope of log(scree values) vs index
 Scree_slope_obs <- coef(lm(log(s) ~ k))[2]
 
-
-s <- head(s,-1)
-k  <- seq_along(s)
-
 plot(log(s) ~k)
-model <- lm(log(s) ~k)
+model <- rlm(log(s) ~k)
 abline(model, col = "red", lwd = 2)
 
 ## Null models ####
@@ -374,8 +473,10 @@ for (b in seq_along(nulls)) {
     fail_count <- fail_count + 1
   } else {
     sn <- sv_null$d
+    #sn <-sn[sn>=0.05]
+    #k<- seq_along(sn)
     if (all(is.finite(sn)) && all(sn > 0)) {
-      null_scree_slope[b] <- coef(lm(log(sn) ~ k))[2]
+      null_scree_slope[b] <- coef(rlm(log(sn) ~ k))[2]
     } else {
       null_scree_slope[b] <- NA_real_
       fail_count <- fail_count + 1

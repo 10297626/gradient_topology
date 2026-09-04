@@ -1,0 +1,711 @@
+---
+title: " GRADIENT TOPOLOGY PROTOCOL"
+output: html_document
+date: "2026-09-04"
+editor_options: 
+  markdown: 
+    wrap: 90
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Step 0: Setting the stage
+
+Before we get to analyse the interaction matrix first we need to do the following
+
+-   Delete all previous objects
+-   Load or install the required packages
+-   Load UDFs (User Defined Functions)
+-   Check if all subfolders exist and create them if not
+
+```{r}
+rm(list= ls())
+
+packages <- c("bipartite", "gdata", "ggplot2",
+              "grid", "gridExtra", "here",
+              "igraph", "MASS", "questionr", "Rmisc",
+              "tidyverse", "vegan")
+
+for (pkg in packages) {
+  if (!require(pkg, character.only = TRUE)) {
+    install.packages(pkg)
+    library(pkg, character.only = TRUE)
+  }
+}
+```
+
+```{r}
+lapply(c("MyDiamond.R", "RestNullModel.R", "PosteriorProb.R", "Scaling.R"), 
+       function(x) source(here::here("Code", x)))
+for (folder in c("Data", "Figures", "Results")) {
+  if (!dir.exists(folder)) {
+    dir.create(folder)
+    cat(sprintf("Folder '%s' created in the working directory!\n", folder))
+  } else {
+    cat(sprintf("Folder '%s' already exists.\n", folder))
+  }
+}
+
+```
+
+## Save the image (or load)
+
+```{r}
+save.image(here::here("Results/01setting_the_stage.RData"))
+#load(here::here("Results/01setting_the_stage.RData"))
+```
+
+# Step 1: Setting up the Network
+
+Import the example network from Fonseca & Ganade. (1996, British Ecological Society:
+<https://doi.org/10.2307/5880>) as a matrix. The network represents ant-myrmecophyte
+associations in a Central Amazon tropical rainforest, organized according to partner
+similarity.
+
+The original matrix was altered so that the species name and genus were in the same cell.
+This way the first row has the ants species and the first column the plant species
+
+```{r}
+data <- as.matrix(read.csv2(here::here("Data", "fonseca&ganade.csv"), row.names = 1 ))
+
+#Convert the network from matrix into igraph format
+data2 <- graph_from_biadjacency_matrix(data, directed = F, weighted = TRUE) 
+```
+
+## Plot the matrix
+
+```{r}
+#Sort and plot the matrix in a way that facilitates visualizing the compound
+#topology, if the network is really structured in that way.
+png(filename = "Figures/matrix.png", res= 300, height= 3000, width= 3500)
+par(mfrow=c(1,1),mar=c(1,1,1,5))
+
+visweb(data,
+       type = "diagonal",
+       labsize = 0.7)
+
+par(mfrow=c(1,1))
+dev.off()
+
+```
+
+## Plot the network
+
+```{r}
+
+#Set the plotting layout of the graph
+set.seed(123)
+lay1 <- layout_nicely(data2)
+
+#Set edge attributes
+E(data2)$width = E(data2)$weight/5+1
+
+# Set vertex shapes 
+# Rows = Plants (circles), Columns = Ants (squares)
+shape_map <- c("Plants" = "circle", "Ants" = "square")
+V(data2)$shape <- ifelse(V(data2)$type, "circle", "square")
+
+
+#Calculate modularity (DIRTLPAwb+) and save the output
+set.seed(123)
+Mod <- computeModules(data, method = "Beckett")
+modules <- module2constraints(Mod)
+df <- data.frame(vertices = c(rownames(data), colnames(data)),
+                 modules = modules)
+mod_vec <- setNames(df$modules, df$vertices)
+group_list <- split(df$vertices, df$modules)
+
+#Set vertex colors by module
+colors <- rainbow(length(group_list), s = 1, v = 0.8)
+V(data2)$color <- colors[mod_vec[V(data2)$name]]
+clouds <- colors
+
+#Set edge colors by module
+v1 <- mod_vec[as_ids(head_of(data2, E(data2)))]
+v2 <- mod_vec[as_ids(tail_of(data2, E(data2)))]
+E(data2)$color <- ifelse(v1 == v2,
+                         adjustcolor(colors[v1], alpha.f = 0.3),
+                         adjustcolor("grey", alpha.f = 0.3))
+
+
+#Plot the network using a force-directed algorithm, which highlights modularity
+#and centrality in the network, facilitating the visualization of different 
+#archetypical topologies
+png(filename = "Figures/network.png", res= 300, height= 3000, width= 4000)
+par(mfrow=c(1,1),mar=c(1,1,1,5))
+
+plot(data2,
+     layout = lay1,
+     vertex.size = 7.5,
+     vertex.label = V(data2)$name,
+     vertex.label.color = "white",
+     vertex.label.cex = 0.4,
+     vertex.frame.color = NA,
+     edge.width = E(data2)$width,
+     edge.color = E(data2)$color,
+     edge.curved = 0.3,
+     mark.groups = group_list,
+     mark.col = adjustcolor(clouds, alpha.f = 0.2),
+     mark.border = adjustcolor(clouds, alpha.f = 0.2))
+
+
+legend(x = 1.0, y = 1.0, legend = names(shape_map),
+       pch = c(19, 15), title = "Class",
+       text.col = "gray20", title.col = "black",
+       box.lwd = 0, cex = 2, col = "grey", bg = NA)
+
+par(mfrow=c(1,1))
+dev.off()
+
+```
+
+## Save the image (or load)
+
+```{r}
+save.image(here::here("Results/02the_network.RData"))
+#load(here::here("Results/02the_network.RData"))
+```
+
+# Step 2: Creating the Null models
+
+Permutations are key in the following analyses. Here we set a low value just for allowing
+you to test our protocol. In real analyses, we use figures between 1,000 and 10,000
+permutations. Keep in mind that more permutations mean longer calculation time or even
+computer crash. Check your computer's processing power, operating memory (RAM), and
+storage capacity before setting the number of permutations to be used. Start small. Set
+the number of permutations to be used in all null model analyses.
+
+Another part to keep in mind is the method to generate the Null models, here we are using
+the vaznull method since interaction networks with a sparse matrix will have very low sum
+totals on the column and rows, so restricting the Null models to those values will
+generate very similar matrices.
+
+```{r echo=FALSE}
+permutations <- 1000
+
+#Set seed
+set.seed(123)
+
+#Generate randomized matrices
+# Preallocate list to store null models
+nulls <- vector("list", permutations)
+
+# Start timer
+start_time <- Sys.time()
+
+# Generate null models with progress updates
+for (i in seq_len(permutations)) {
+  iteration_start <- Sys.time()
+  
+  message(sprintf("Generating null model %d of %d...", i, permutations))
+  
+  nulls[[i]] <- nullmodel(data, N = 1, method = "vaznull")[[1]]
+  
+  iteration_end <- Sys.time()
+  iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
+  avg_duration <- as.numeric(difftime(iteration_end, start_time, units = "secs")) / i
+  remaining_time <- avg_duration * (permutations - i)
+  
+  message(sprintf("Iteration %d took %.2f seconds. Estimated remaining time: %.2f minutes.",
+                  i, iteration_duration, remaining_time / 60))
+}
+
+# Report total object size
+model_size <- utils::object.size(nulls)
+message(sprintf("Total object size: %s", format(model_size, units = "auto")))
+
+# Report total execution time
+total_time <- difftime(Sys.time(), start_time, units = "mins")
+message(sprintf("Total time to generate all null models: %.2f minutes.", total_time))
+
+```
+
+## Save the image (or load)
+
+```{r}
+save.image(here::here("Results/03null_models.RData"))
+#load(here::here("Results/03null_models.RData"))
+```
+
+# Step 3: Gradient Topology Analyses
+
+Here we are using 3 metrics to analyse the interaction network:
+
+-   C-Score (Checkerboard Score)
+-   Diagonal decay
+-   Scree Slope
+
+Each section will include an explanation and what is to be expected from a gradient
+topology
+
+## First method: C-Score (Binary)
+
+Checkerboard Score was developed by Lewi Stone and Alan Roberts in their article "The
+checkerboard score and species distributions" (Oecologia 85, 74--79 (1990).
+<https://doi.org/10.1007/BF00317345>). This metric quantifies the degree to which a binary
+matrix exhibits a "checkerboard pattern". More precisely, for each unique pair of species,
+how often their distributions overlap. In the original article, which compared species
+occupying islands, overlap was defined as two species co-occurring on the same island.
+
+C-score is the mean number of checkerboard units per species-pair of the community.
+Mathematically we define
+
+-   $A = (a_{ij})_{m \, x \, n}$: The matrix representing the interactions with m rows and
+    n columns, in the original article each row was a different species and each column a
+    different island.
+-   $S_{ij}$: The number of overlaps between species i and j (Row i and row j).
+-   $r_i$: The total number of island species i occupy ($i^{th}$ row sum).
+-   $C_{ij} = (r_i - S_{ij})(r_j - S_{ij})$: The C-score of the pair of species i and j.
+
+C-Score is then defined as C $= \frac{\sum \sum C_{ij}}{M(M-1)/2}$
+
+To expand this definition to bipartite graphs, where we have two groups of species
+interacting, we define a low-trophic C-score based on the rows and a high-trophic C-score
+based on the columns.
+
+In interaction networks with gradient topology we expect a higher C-Score (Both trophic
+levels) than the Null models.
+
+```{r}
+obs_cscores <- grouplevel(data, index = "C score")
+obs_low <- obs_cscores[2]
+obs_high <- obs_cscores[1]
+
+## Null models ####
+
+# Preallocate vectors for C-scores from null models
+null_c_low <- numeric(length(nulls))
+null_c_high <- numeric(length(nulls))
+
+# Start timer
+start_time <- Sys.time()
+
+# Loop through null models with progress and time estimation
+for (i in seq_along(nulls)) {
+  iteration_start <- Sys.time()
+  
+  message(sprintf("Processing null model %d of %d...", i, length(nulls)))
+  
+  cs <- grouplevel(nulls[[i]], index = "C score")
+  null_c_low[i] <- cs[2]
+  null_c_high[i] <- cs[1]
+  
+  iteration_end <- Sys.time()
+  iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
+  avg_duration <- as.numeric(difftime(iteration_end, start_time, units = "secs")) / i
+  remaining_time <- avg_duration * (length(nulls) - i)
+  
+  message(sprintf("Iteration %d took %.2f seconds. Estimated remaining time: %.2f minutes.",
+                  i, iteration_duration, remaining_time / 60))
+}
+
+# Report total time
+total_time <- difftime(Sys.time(), start_time, units = "mins")
+message(sprintf("Total time to extract all C-scores: %.2f minutes.", total_time))
+
+
+## Distribution plots ####
+
+#Plot the observed value against the distribution of randomized values
+png(filename = "Figures/cscore.png", res= 300, height= 3000, width= 5000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+
+hist(null_c_low,
+     main = "C-score: Lower Trophic Level (Rows)",
+     xlab = "C-score",
+     ylab = "Frequency",
+     col = "lightgray",
+     border = "white",
+     xlim = range(c(null_c_low, obs_low)))
+abline(v = obs_low, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_low, 3)), col = "red", lwd = 2)
+
+hist(null_c_high,
+     main = "C-score: Higher Trophic Level (Columns)",
+     xlab = "C-score",
+     ylab = "Frequency",
+     col = "lightgray",
+     border = "white",
+     xlim = range(c(null_c_high, obs_high)))
+abline(v = obs_high, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_high, 3)), col = "red", lwd = 2)
+
+par(mfrow=c(1,1))
+dev.off()
+
+
+## P-values ####
+
+#Estimate p-values for each tail separately
+#Lower trophic level
+Grad_p_low_upper <- mean(null_c_low >= obs_low)  # Upper tail
+Grad_p_low_lower <- mean(null_c_low <= obs_low)  # Lower tail
+Grad_mean_low <- mean(null_c_low)  # Mean of randomized values (lower trophic level)
+
+#Higher trophic level
+Grad_p_high_upper <- mean(null_c_high >= obs_high)  # Upper tail
+Grad_p_high_lower <- mean(null_c_high <= obs_high)  # Lower tail
+Grad_mean_high <- mean(null_c_high)  # Mean of randomized values (higher trophic level)
+
+#Print results
+cat("Lower trophic level:\n")
+cat("  Observed c-score:", obs_low, "\n")
+cat("  Mean null c-scores:", Grad_mean_low, "\n")
+cat("  Upper tail p-value:", Grad_p_low_upper, "\n")
+cat("  Lower tail p-value:", Grad_p_low_lower, "\n\n")
+
+cat("Higher trophic level:\n")
+cat("  Observed c-score:", obs_high, "\n")
+cat("  Mean null c-scores:", Grad_mean_high, "\n")
+cat("  Upper tail p-value:", Grad_p_high_upper, "\n")
+cat("  Lower tail p-value:", Grad_p_high_lower, "\n")
+
+```
+
+### Save the image (or load)
+
+```{r}
+save.image(here::here("Results/04gradient_topology.RData"))
+#load(here::here("Results/04gradient_topology.RData"))
+```
+
+## Second method: Diagonal Decay (Weighted)
+
+The idea here is to test whether interaction weights concentrate near the diagonal of the
+interaction matrix (after ordering), and decay as we move away from it. This captures the
+essence of a gradient topology, in which species are ordered along a single axis and
+interactions weaken with distance.
+
+```{r}
+# Order rows and columns by the first singular vector (SVD), aligning the
+# strongest gradient along the diagonal.
+sv <- svd(scale(data, center = TRUE, scale = TRUE))
+row_order <- order(sv$u[, 1])
+col_order <- order(sv$v[, 1])
+Xo <- data[row_order, col_order]
+
+
+# Build distance from diagonal for each cell
+nr <- nrow(Xo); nc <- ncol(Xo)
+i_idx <- rep(seq_len(nr), times = nc)
+j_idx <- rep(seq_len(nc), each = nr)
+dist_diag <- abs(i_idx - j_idx)
+w <- as.vector(Xo)
+model <- lm(w ~ dist_diag)
+
+# Observed statistics: linear slope and Spearman correlation
+GradDiag_slope_obs <- coef(model)[2]
+GradDiag_cor_obs   <- suppressWarnings(cor(w, dist_diag, method = "spearman"))
+```
+
+### Plot the Liner model to see the linear correlation model.
+
+```{r}
+png(filename = "Figures/DiagonalDecayLinearModel.png", res= 300, height= 3000, width= 5000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+
+plot(dist_diag, w,
+     main = paste("Diagonal Gradient Analysis"),
+     xlab = "Distance from Diagonal",
+     ylab = "Matrix Value (w)",
+     pch = 19,
+     col = rgb(0.2, 0.4, 0.8, 0.3),
+     cex = 0.5)
+
+# Add regression line
+abline(model, col = "red", lwd = 2)
+
+# Add statistics on the plot
+text(x = max(dist_diag) * 0.7,
+     y = max(w) * 0.9,
+     labels = paste(
+       "Slope =", round(GradDiag_slope_obs, 4),
+       "\nR² =", round(summary(model)$r.squared, 4),
+       "\nSpearman =", round(GradDiag_cor_obs, 4)
+     ),
+     col = "darkred",
+     cex = 0.9)
+
+par(mfrow=c(1,1))
+dev.off()
+```
+
+### Null models
+
+```{r}
+# Preallocate vectors
+null_slope <- numeric(length(nulls))
+null_cor   <- numeric(length(nulls))
+
+# Loop through null matrices by permuting within rows
+for (b in seq_along(nulls)) {
+  Xn <- t(apply(Xo, 1, sample))
+  wn <- as.vector(Xn)
+  null_slope[b] <- coef(lm(wn ~ dist_diag))[2]
+  null_cor[b]   <- suppressWarnings(cor(wn, dist_diag, method = "spearman"))
+}
+
+## Distribution plots ####
+
+png(filename = "Figures/gradient_diagonal_decay.png", res=300, height=3000, width=5000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+
+hist(null_slope,
+     main = "Diagonal Decay: slope",
+     xlab = "Slope",
+     ylab = "Frequency",
+     col = "lightgray", border = "white",
+     xlim = range(c(null_slope, GradDiag_slope_obs)))
+abline(v = GradDiag_slope_obs, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(GradDiag_slope_obs, 3)),
+       col = "red", lwd = 2)
+
+hist(null_cor,
+     main = "Diagonal Decay: Spearman correlation",
+     xlab = "Correlation",
+     ylab = "Frequency",
+     col = "lightgray", border = "white",
+     xlim = range(c(null_cor, GradDiag_cor_obs)))
+abline(v = GradDiag_cor_obs, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(GradDiag_cor_obs, 3)),
+       col = "red", lwd = 2)
+
+par(mfrow = c(1,1))
+dev.off()
+
+## P-values ####
+
+GradDiag_slope_p_lower <- mean(null_slope <= GradDiag_slope_obs)
+GradDiag_slope_p_upper <- mean(null_slope >= GradDiag_slope_obs)
+GradDiag_cor_p_lower   <- mean(null_cor   <= GradDiag_cor_obs)
+GradDiag_cor_p_upper   <- mean(null_cor   >= GradDiag_cor_obs)
+
+cat("Diagonal Decay:\n")
+cat("  Observed slope =", GradDiag_slope_obs, "\n")
+cat("  P(lower) =", GradDiag_slope_p_lower, "  P(upper) =", GradDiag_slope_p_upper, "\n")
+cat("  Observed correlation =", GradDiag_cor_obs, "\n")
+cat("  P(lower) =", GradDiag_cor_p_lower, "  P(upper) =", GradDiag_cor_p_upper, "\n")
+```
+
+### Save the image (or load)
+
+```{r}
+save.image(here::here("Results/05gradient_diagonal_decay.RData"))
+#load(here::here("Results/05gradient_diagonal_decay.RData"))
+```
+
+## Third method: Scree Slope (Weighted)
+
+Another way to capture gradient vs nested structure is through "compressibility": if the
+network is nested, a single principal axis (PC1) explains most variation, so the
+eigenvalue/scree plot drops fast. In a gradient, species contribute more independently, so
+the drop is slow.
+
+This method may introduce problems sparse matrices, as the final Components often approach
+values near zero. Such values can substantially influence the estimated slopes. Therefore
+we present two apporaches for slope calculation: one that includes all data and one that
+excludes the tail.
+
+### First Approach: All data
+
+```{r}
+Xs <- scale(data, center = TRUE, scale = TRUE)
+s  <- svd(Xs, nu = 0, nv = 0)$d
+k  <- seq_along(s)
+
+#The singular values of the Principal components often decrease exponentially, so by taking the natural logarithm of these values we get a linear relation
+pc <- log(s) ~k
+model <- lm(pc)
+
+# Observed slope of log(scree values) vs index
+Scree_slope_obs <- coef(model)[2]
+
+```
+
+### Plotting the Principal Components and the Linear Regression Model
+
+```{r}
+png(filename = "Figures/ScreeSlope1st.png", res= 300, height= 3000, width= 5000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+
+plot(pc, 
+     main = paste("Diagonal Gradient Analysis"),
+     xlab = "Principal Component",
+     ylab = "Singular Values",
+     pch = 19,
+     col = rgb(0.2, 0.4, 0.8, 0.3),
+     cex = 0.5)
+
+abline(model, col = "red", lwd = 2)
+
+par(mfrow = c(1,1))
+dev.off()
+```
+
+### Null models
+
+```{r}
+
+null_scree_slope <- rep(NA_real_, length(nulls))
+fail_count <- 0
+for (b in seq_along(nulls)) {
+  # if you are using precomputed nulls: Xn <- nulls[[b]]
+  # Here you used simple row-shuffle null in your script:
+  Xn <- t(apply(data, 1, sample))
+  sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = TRUE), nu = 0, nv = 0)
+  if (is.null(sv_null)) {
+    sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = FALSE), nu = 0, nv = 0)
+  }
+  if (is.null(sv_null)) {
+    null_scree_slope[b] <- NA_real_
+    fail_count <- fail_count + 1
+  } else {
+    sn <- sv_null$d
+    #sn <-sn[sn>=0.05]
+    #k<- seq_along(sn)
+    if (all(is.finite(sn)) && all(sn > 0)) {
+      null_scree_slope[b] <- coef(lm(log(sn) ~ k))[2]
+    } else {
+      null_scree_slope[b] <- NA_real_
+      fail_count <- fail_count + 1
+    }
+  }
+}
+message(sprintf("%d null scree iterations failed SVD and were set to NA.", fail_count))
+# When computing p-values later, use na.rm = TRUE or explicitly handle NAs.
+
+## Distribution plots ####
+
+png(filename = "Figures/gradient_scree.png", res=300, height=3000, width=4000)
+par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
+
+hist(null_scree_slope,
+     main = "Scree slope (compressibility)",
+     xlab = "Slope",
+     ylab = "Frequency",
+     col = "lightgray", border = "white",
+     xlim = c(-2,2))
+abline(v = Scree_slope_obs, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
+       col = "red", lwd = 2)
+
+par(mfrow = c(1,1))
+dev.off()
+
+## P-values ####
+
+Scree_slope_p_lower <- mean(null_scree_slope <= Scree_slope_obs)
+Scree_slope_p_upper <- mean(null_scree_slope >= Scree_slope_obs)
+
+cat("Scree slope:\n")
+cat("  Observed slope =", Scree_slope_obs, "\n")
+cat("  P(lower) =", Scree_slope_p_lower, "  P(upper) =", Scree_slope_p_upper, "\n")
+```
+
+### Save the image (or load)
+
+```{r}
+
+save.image(here::here("Results/06gradient_scree.RData"))
+#load(here::here("Results/06gradient_scree.RData"))
+```
+
+### Second Approach: Cut the Tail
+
+
+```{r}
+Xs <- scale(data, center = TRUE, scale = TRUE)
+s  <- svd(Xs, nu = 0, nv = 0)$d
+k  <- seq_along(s)
+
+#The singular values of the Principal components often decrease exponentially, so by taking the natural logarithm of these values we get a linear relation
+pc <- log(s) ~k
+model <- rlm(pc)
+
+# Observed slope of log(scree values) vs index
+Scree_slope_obs <- coef(model)[2]
+
+```
+
+### Plotting the Principal Components and the Linear Regression Model
+
+```{r}
+png(filename = "Figures/ScreeSlope2st.png", res= 300, height= 3000, width= 5000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+
+plot(pc, 
+     main = paste("Diagonal Gradient Analysis"),
+     xlab = "Principal Component",
+     ylab = "Singular Values",
+     pch = 19,
+     col = rgb(0.2, 0.4, 0.8, 0.3),
+     cex = 0.5)
+
+abline(model, col = "red", lwd = 2)
+
+par(mfrow = c(1,1))
+dev.off()
+```
+
+### Null models
+
+```{r}
+
+null_scree_slope <- rep(NA_real_, length(nulls))
+fail_count <- 0
+for (b in seq_along(nulls)) {
+  # if you are using precomputed nulls: Xn <- nulls[[b]]
+  # Here you used simple row-shuffle null in your script:
+  Xn <- t(apply(data, 1, sample))
+  sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = TRUE), nu = 0, nv = 0)
+  if (is.null(sv_null)) {
+    sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = FALSE), nu = 0, nv = 0)
+  }
+  if (is.null(sv_null)) {
+    null_scree_slope[b] <- NA_real_
+    fail_count <- fail_count + 1
+  } else {
+    sn <- sv_null$d
+    #sn <-sn[sn>=0.05]
+    #k<- seq_along(sn)
+    if (all(is.finite(sn)) && all(sn > 0)) {
+      null_scree_slope[b] <- coef(rlm(log(sn) ~ k))[2]
+    } else {
+      null_scree_slope[b] <- NA_real_
+      fail_count <- fail_count + 1
+    }
+  }
+}
+message(sprintf("%d null scree iterations failed SVD and were set to NA.", fail_count))
+# When computing p-values later, use na.rm = TRUE or explicitly handle NAs.
+
+## Distribution plots ####
+
+png(filename = "Figures/gradient_scree2.png", res=300, height=3000, width=4000)
+par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
+
+hist(null_scree_slope,
+     main = "Scree slope (compressibility)",
+     xlab = "Slope",
+     ylab = "Frequency",
+     col = "lightgray", border = "white",
+     xlim = c(-2,2))
+abline(v = Scree_slope_obs, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
+       col = "red", lwd = 2)
+
+par(mfrow = c(1,1))
+dev.off()
+
+## P-values ####
+
+Scree_slope_p_lower <- mean(null_scree_slope <= Scree_slope_obs)
+Scree_slope_p_upper <- mean(null_scree_slope >= Scree_slope_obs)
+
+cat("Scree slope:\n")
+cat("  Observed slope =", Scree_slope_obs, "\n")
+cat("  P(lower) =", Scree_slope_p_lower, "  P(upper) =", Scree_slope_p_upper, "\n")
+```
+
