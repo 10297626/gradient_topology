@@ -8,7 +8,7 @@ editor_options:
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(echo = FALSE)
 ```
 
 # Step 0: Setting the stage
@@ -26,7 +26,7 @@ rm(list= ls())
 packages <- c("bipartite", "gdata", "ggplot2",
               "grid", "gridExtra", "here",
               "igraph", "MASS", "questionr", "Rmisc",
-              "tidyverse", "vegan")
+              "tidyverse", "vegan","progress")
 
 for (pkg in packages) {
   if (!require(pkg, character.only = TRUE)) {
@@ -36,7 +36,7 @@ for (pkg in packages) {
 }
 ```
 
-```{r}
+```{r include=FALSE}
 lapply(c("MyDiamond.R", "RestNullModel.R", "PosteriorProb.R", "Scaling.R"), 
        function(x) source(here::here("Code", x)))
 for (folder in c("Data", "Figures", "Results")) {
@@ -67,7 +67,7 @@ similarity.
 The original matrix was altered so that the species name and genus were in the same cell.
 This way the first row has the ants species and the first column the plant species
 
-```{r}
+```{r echo=FALSE}
 data <- as.matrix(read.csv2(here::here("Data", "fonseca&ganade.csv"), row.names = 1 ))
 
 #Convert the network from matrix into igraph format
@@ -76,7 +76,7 @@ data2 <- graph_from_biadjacency_matrix(data, directed = F, weighted = TRUE)
 
 ## Plot the matrix
 
-```{r}
+```{r echo=FALSE}
 #Sort and plot the matrix in a way that facilitates visualizing the compound
 #topology, if the network is really structured in that way.
 png(filename = "Figures/matrix.png", res= 300, height= 3000, width= 3500)
@@ -87,7 +87,9 @@ visweb(data,
        labsize = 0.7)
 
 par(mfrow=c(1,1))
-dev.off()
+
+invisible(capture.output(dev.off()))
+
 
 ```
 
@@ -157,7 +159,9 @@ legend(x = 1.0, y = 1.0, legend = names(shape_map),
        box.lwd = 0, cex = 2, col = "grey", bg = NA)
 
 par(mfrow=c(1,1))
-dev.off()
+
+invisible(capture.output(dev.off()))
+
 
 ```
 
@@ -178,8 +182,8 @@ storage capacity before setting the number of permutations to be used. Start sma
 the number of permutations to be used in all null model analyses.
 
 Another part to keep in mind is the method to generate the Null models, here we are using
-the vaznull method since interaction networks with a sparse matrix will have very low sum
-totals on the column and rows, so restricting the Null models to those values will
+the shuffle.web method since interaction networks with a sparse matrix will have very low
+sum totals on the column and rows, so restricting the Null models to those values will
 generate very similar matrices.
 
 ```{r echo=FALSE}
@@ -195,21 +199,26 @@ nulls <- vector("list", permutations)
 # Start timer
 start_time <- Sys.time()
 
+#Progress Bar:
+pb <- progress_bar$new(
+  format ="Generating null model :number of :total [:bar] :percent ETA: :eta", total = permutations, width = 80
+  )
+
+
+
 # Generate null models with progress updates
 for (i in seq_len(permutations)) {
   iteration_start <- Sys.time()
+  nulls[[i]] <- nullmodel(data, N = 1, method = "mgen")[[1]]
   
-  message(sprintf("Generating null model %d of %d...", i, permutations))
+  # iteration_end <- Sys.time()
+  # iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
+  # avg_duration <- as.numeric(difftime(iteration_end, start_time, units = "secs")) / i
+  # remaining_time <- avg_duration * (permutations - i)
   
-  nulls[[i]] <- nullmodel(data, N = 1, method = "vaznull")[[1]]
+  pb$tick(token=list(number= i))
+
   
-  iteration_end <- Sys.time()
-  iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
-  avg_duration <- as.numeric(difftime(iteration_end, start_time, units = "secs")) / i
-  remaining_time <- avg_duration * (permutations - i)
-  
-  message(sprintf("Iteration %d took %.2f seconds. Estimated remaining time: %.2f minutes.",
-                  i, iteration_duration, remaining_time / 60))
 }
 
 # Report total object size
@@ -279,6 +288,12 @@ obs_high <- obs_cscores[1]
 null_c_low <- numeric(length(nulls))
 null_c_high <- numeric(length(nulls))
 
+
+#Progress Bar:
+pb <- progress_bar$new(
+  format ="Processing null model :number of :total [:bar] :percent ETA: :eta", total = permutations, width = 80
+  )
+
 # Start timer
 start_time <- Sys.time()
 
@@ -286,19 +301,16 @@ start_time <- Sys.time()
 for (i in seq_along(nulls)) {
   iteration_start <- Sys.time()
   
-  message(sprintf("Processing null model %d of %d...", i, length(nulls)))
-  
   cs <- grouplevel(nulls[[i]], index = "C score")
   null_c_low[i] <- cs[2]
   null_c_high[i] <- cs[1]
   
-  iteration_end <- Sys.time()
-  iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
-  avg_duration <- as.numeric(difftime(iteration_end, start_time, units = "secs")) / i
-  remaining_time <- avg_duration * (length(nulls) - i)
-  
-  message(sprintf("Iteration %d took %.2f seconds. Estimated remaining time: %.2f minutes.",
-                  i, iteration_duration, remaining_time / 60))
+  # iteration_end <- Sys.time()
+  # iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
+  # avg_duration <- as.numeric(difftime(iteration_end, start_time, units = "secs")) / i
+  # remaining_time <- avg_duration * (length(nulls) - i)
+  # 
+   pb$tick(token=list(number= i))
 }
 
 # Report total time
@@ -333,7 +345,8 @@ abline(v = obs_high, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(obs_high, 3)), col = "red", lwd = 2)
 
 par(mfrow=c(1,1))
-dev.off()
+
+invisible(capture.output(dev.off()))
 
 
 ## P-values ####
@@ -422,14 +435,15 @@ text(x = max(dist_diag) * 0.7,
      y = max(w) * 0.9,
      labels = paste(
        "Slope =", round(GradDiag_slope_obs, 4),
-       "\nR² =", round(summary(model)$r.squared, 4),
        "\nSpearman =", round(GradDiag_cor_obs, 4)
      ),
      col = "darkred",
      cex = 0.9)
 
 par(mfrow=c(1,1))
-dev.off()
+
+invisible(capture.output(dev.off()))
+
 ```
 
 ### Null models
@@ -473,7 +487,9 @@ legend("topright", legend = paste("Observed =", round(GradDiag_cor_obs, 3)),
        col = "red", lwd = 2)
 
 par(mfrow = c(1,1))
-dev.off()
+
+invisible(capture.output(dev.off()))
+
 
 ## P-values ####
 
@@ -531,7 +547,7 @@ png(filename = "Figures/ScreeSlope1st.png", res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
 plot(pc, 
-     main = paste("Diagonal Gradient Analysis"),
+     main = paste("Scree Slope Linear Model"),
      xlab = "Principal Component",
      ylab = "Singular Values",
      pch = 19,
@@ -541,7 +557,9 @@ plot(pc,
 abline(model, col = "red", lwd = 2)
 
 par(mfrow = c(1,1))
-dev.off()
+
+invisible(capture.output(dev.off()))
+
 ```
 
 ### Null models
@@ -592,7 +610,9 @@ legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
        col = "red", lwd = 2)
 
 par(mfrow = c(1,1))
-dev.off()
+
+invisible(capture.output(dev.off()))
+
 
 ## P-values ####
 
@@ -613,7 +633,6 @@ save.image(here::here("Results/06gradient_scree.RData"))
 ```
 
 ### Second Approach: Cut the Tail
-
 
 ```{r}
 Xs <- scale(data, center = TRUE, scale = TRUE)
@@ -636,7 +655,7 @@ png(filename = "Figures/ScreeSlope2st.png", res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
 plot(pc, 
-     main = paste("Diagonal Gradient Analysis"),
+     main = paste("Scree Slope Robust Linear Model"),
      xlab = "Principal Component",
      ylab = "Singular Values",
      pch = 19,
@@ -646,7 +665,9 @@ plot(pc,
 abline(model, col = "red", lwd = 2)
 
 par(mfrow = c(1,1))
-dev.off()
+
+invisible(capture.output(dev.off()))
+
 ```
 
 ### Null models
@@ -697,7 +718,9 @@ legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
        col = "red", lwd = 2)
 
 par(mfrow = c(1,1))
-dev.off()
+
+invisible(capture.output(dev.off()))
+
 
 ## P-values ####
 
@@ -708,4 +731,3 @@ cat("Scree slope:\n")
 cat("  Observed slope =", Scree_slope_obs, "\n")
 cat("  P(lower) =", Scree_slope_p_lower, "  P(upper) =", Scree_slope_p_upper, "\n")
 ```
-
