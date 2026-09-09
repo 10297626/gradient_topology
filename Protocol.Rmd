@@ -609,11 +609,11 @@ png(filename = "Figures/gradient_scree.png", res=300, height=3000, width=4000)
 par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
 
 hist(null_scree_slope,
-     main = "Scree slope (compressibility)",
+     main = "Scree slope (compressibility) All data",
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
-     xlim = c(-2,2))
+     xlim = c(-2,2)) #error need finite xlim values
 abline(v = Scree_slope_obs, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
        col = "red", lwd = 2)
@@ -643,14 +643,20 @@ save.image(here::here("Results/06gradient_scree.RData"))
 
 ### Second Approach: Cut the Tail
 
+For this approach we removed all principal components with singular values bellow 1,
+following Kaiser-Guttman Rule (Kaiser criterion).
+
 ```{r}
 Xs <- scale(data, center = TRUE, scale = TRUE)
 s  <- svd(Xs, nu = 0, nv = 0)$d
+
+s <- s[s>=1]
+
 k  <- seq_along(s)
 
 #The singular values of the Principal components often decrease exponentially, so by taking the natural logarithm of these values we get a linear relation
 pc <- log(s) ~k
-model <- rlm(pc)
+model <- lm(pc)
 
 # Observed slope of log(scree values) vs index
 Scree_slope_obs <- coef(model)[2]
@@ -664,9 +670,9 @@ png(filename = "Figures/ScreeSlope2st.png", res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
 plot(pc, 
-     main = paste("Scree Slope Robust Linear Model"),
+     main = paste("Scree Slope Linear Model (Kaiser criterion)"),
      xlab = "Principal Component",
-     ylab = "Singular Values",
+     ylab = "Log of Singular Values",
      pch = 19,
      col = rgb(0.2, 0.4, 0.8, 0.3),
      cex = 0.5)
@@ -675,7 +681,7 @@ abline(model, col = "red", lwd = 2)
 
 
 plot(s~k,  
-     main = paste("Scree Slope"),
+     main = paste("Scree Slope (Kaiser criterion)"),
      xlab = "Principal Component",
      ylab = "Singular Values",
      pch = 19,
@@ -707,10 +713,10 @@ for (b in seq_along(nulls)) {
     fail_count <- fail_count + 1
   } else {
     sn <- sv_null$d
-    #sn <-sn[sn>=0.05]
-    #k<- seq_along(sn)
+    sn <-sn[sn>=1]
+    k<- seq_along(sn)
     if (all(is.finite(sn)) && all(sn > 0)) {
-      null_scree_slope[b] <- coef(rlm(log(sn) ~ k, maxit= 100))[2]
+      null_scree_slope[b] <- coef(lm(log(sn) ~ k))[2]
     } else {
       null_scree_slope[b] <- NA_real_
       fail_count <- fail_count + 1
@@ -726,11 +732,11 @@ png(filename = "Figures/gradient_scree2.png", res=300, height=3000, width=4000)
 par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
 
 hist(null_scree_slope,
-     main = "Scree slope (compressibility)",
+     main = "Scree slope (compressibility) Kaiser criterion",
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
-     xlim = c(-2,2))
+     xlim = range(c(null_scree_slope, Scree_slope_obs)))
 abline(v = Scree_slope_obs, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
        col = "red", lwd = 2)
