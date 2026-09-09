@@ -209,7 +209,7 @@ pb <- progress_bar$new(
 # Generate null models with progress updates
 for (i in seq_len(permutations)) {
   iteration_start <- Sys.time()
-  nulls[[i]] <- nullmodel(data, N = 1, method = "mgen")[[1]]
+  nulls[[i]] <- nullmodel(data, N = 1, method = "vaznull")[[1]]
   
   # iteration_end <- Sys.time()
   # iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
