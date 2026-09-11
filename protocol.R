@@ -1,4 +1,17 @@
-# GRADIENT TOPOLOGY PROTOCOL ###################################################
+#### GRADIENT TOPOLOGY PROTOCOL ################################################
+
+#### GitHub repo: TCC---Topologia-Gradiente
+
+#### Protocol for the assessment of gradient topology in interaction networks
+
+#### This script is part of the supplement of the monograph: Bilbao et al.,
+#### in prep.
+
+#### Ecological Synthesis Lab (SintECO): https://marcomellolab.wordpress.com
+
+#### See README: https://github.com/10297626/TCC---Topologia-Gradiente
+
+
 # General instructions #########################################################
 
 
@@ -22,8 +35,8 @@ for (pkg in packages) {
 
 
 #Load UDFs
-lapply(c("MyDiamond.R", "RestNullModel.R", "PosteriorProb.R", "Scaling.R"), 
-       function(x) source(here::here("Code", x)))
+source(here::here("Code", "safe_scale.R"))
+source(here::here("Code", "safe_svd.R"))
 
 #Check if all subfolders exist and create them if not
 for (folder in c("Data", "Figures", "Results")) {
@@ -51,7 +64,8 @@ save.image(here::here("Results/01setting_the_stage.RData"))
 # The original matrix was altered so that the species name and genus were in the
 # same cell. This way the first row has the ants species and the first column 
 # the plant species
-data <- as.matrix(read.csv2(here::here("Data", "fonseca&ganade.csv"), row.names = 1 ))
+data <- as.matrix(read.csv2(here::here("Data", "fonseca&ganade.csv"),
+                            row.names = 1 ))
 
 
 #Inspect the matrix object
@@ -169,8 +183,9 @@ save.image(here::here("Results/02the_network.RData"))
 # mean longer calculation time or even computer crash. Check your computer's
 # processing power, operating memory (RAM), and storage capacity before setting
 # the number of permutations to be used. Start small.
+
 #Set the number of permutations to be used in all null model analyses.
-permutations <- 2000
+permutations <- 100
 
 #Set seed
 set.seed(123)
@@ -517,4 +532,3 @@ cat("  P(lower) =", Scree_slope_p_lower, "  P(upper) =", Scree_slope_p_upper, "\
 
 save.image(here::here("Results/06gradient_scree.RData"))
 #load(here::here("Results/06gradient_scree.RData"))
-
