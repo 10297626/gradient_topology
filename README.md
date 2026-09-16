@@ -1,4 +1,50 @@
-# TCC---Topologia-Gradiente
+# Gradient Topology
+
+Supplement of the monograph: Bilbau et al., in prep.
+
+This monograph is part of the undergraduate thesis of HS Bilbau, enrolled in the Institute of Mathematics, Statistics and Computer Science, University of São Paulo (IME - USP), Brazil.
+
+[Ecological Synthesis Lab](https://marcomellolab.wordpress.com) (Sinteco).
+
+Authors: 
+
+E-mail:
+
+## Disclaimer
+
+### Purpose
+
+This repository contains processed data, code, and additional information used in the analyses presented in the aforementioned monograph. It is intended to provide transparency, reproducibility, and an educational resource for researchers interested in the methodologies described.
+
+### Accuracy of contents
+
+While every effort has been made to ensure that the materials provided are accurate and consistent with the findings reported in the paper, the authors do not guarantee the completeness or correctness of the repository contents. Users are encouraged to validate results independently.
+
+### Usage and modifications
+
+The contents are shared under the specified license. Users are free to use, modify, and distribute the code, data, and information in accordance with this license. The authors bear no responsibility for outcomes arising from the use or misuse of these materials.
+
+### Support and maintenance
+
+This repository is provided "as is," without any commitment to ongoing maintenance or support. Questions or issues may be addressed through the GitHub Issues tab or a designated contact e-mail, but responses are not guaranteed.
+
+### Third-party dependencies
+
+The repository may rely on third-party software or libraries. Users are responsible for ensuring compatibility and proper installation of these dependencies. The authors do not endorse or provide guarantees for any third-party software.
+
+### Ethical use
+
+Users are expected to comply with all applicable ethical and legal standards when using this repository, especially regarding the handling of sensitive or proprietary data.
+
+### Citation
+
+If you use this repository in your work (software, paper, book, chapter, monograph, dissertation, thesis, report, poster, talk, keynote, lecture or similar), please cite the original paper and the DOI to this repository. By using this repository, you acknowledge and accept the terms of this disclaimer.
+
+## Functionality
+
+The data and scripts provided here aim at making our study reproducible. You will find code to reproduce both the analyses and the figures, as well as the main supplementary material.
+
+
 
 Abra `gradient.Rproj` no RStudio. O projeto separa a execução das análises da
 produção do relatório:
