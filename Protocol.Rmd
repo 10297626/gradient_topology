@@ -24,11 +24,11 @@ knitr::opts_knit$set(root.dir = report_dir)
 result_files <- c(
   "01setting_the_stage.RData", "02the_network.RData", "03null_models.RData",
   "04gradient_topology.RData", "05gradient_diagonal_decay.RData",
-  "06gradient_scree.RData"
+  "06gradient_scree.RData", "07gradient_scree2.RData"
 )
 figure_files <- c(
   "matrix.png", "network.png", "cscore.png",
-  "gradient_diagonal_decay.png", "gradient_scree.png"
+  "gradient_diagonal_decay.png", "DiagonalDecayLinearModel.png", "gradient_scree.png", "gradient_scree2.png", "ScreeSlope1st.png" , "ScreeSlope2st.png"
 )
 required_files <- c(
   file.path("Results", result_files), file.path("Figures", figure_files)
@@ -367,13 +367,28 @@ following Kaiser-Guttman Rule (Kaiser criterion).
 ```{r cut-tail-availability}
 # protocol.R does not export a separate checkpoint for this approach.
 # Never substitute the all-data statistics for the cut-tail analysis.
-cat("Saved results unavailable: the current protocol.R does not export a ",
-    "separate checkpoint for the Cut the Tail approach.\n", sep = "")
+#cat("Saved results unavailable: the current protocol.R does not export a ",
+ #   "separate checkpoint for the Cut the Tail approach.\n", sep = "")
+scree_results <- read_results(
+  "07gradient_scree2.RData",
+  c("s", "k", "Scree_slope_obs", "Scree_slope_p_lower",
+    "Scree_slope_p_upper", "fail_count")
+)
+knitr::kable(data.frame(
+  `Observed scree slope` = scree_results$Scree_slope_obs,
+  check.names = FALSE
+), digits = 6, row.names = FALSE)
 ```
 
 ### Plotting the Principal Components and the Linear Regression Model
 
 ```{r cut-tail-model-figure}
+knitr::kable(data.frame(
+  `Principal component` = scree_results$k,
+  `Saved singular value` = format(scree_results$s, digits = 7,
+                                 scientific = TRUE, trim = TRUE),
+  check.names = FALSE
+), digits = 6, row.names = FALSE)
 show_saved_figure("ScreeSlope2st.png")
 ```
 

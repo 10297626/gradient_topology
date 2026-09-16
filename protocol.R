@@ -680,3 +680,8 @@ par(mfrow = c(1,1))
 
 invisible(capture.output(dev.off()))
 
+
+save.image(here::here("Results/07gradient_scree2.RData"))
+#load(here::here("Results/07gradient_scree2.RData"))
+
+
