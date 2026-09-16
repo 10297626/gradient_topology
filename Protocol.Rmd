@@ -161,8 +161,8 @@ storage capacity before setting the number of permutations to be used. Start sma
 the number of permutations to be used in all null model analyses.
 
 Another part to keep in mind is the method to generate the Null models, here we are using
-the shuffle.web method since interaction networks with a sparse matrix will have very low
-sum totals on the column and rows, so restricting the Null models to those values will
+the vaznull method since interaction networks with a sparse matrix will have very low sum
+totals on the column and rows, so restricting the Null models to those values will
 generate very similar matrices.
 
 ```{r saved-null-models}
