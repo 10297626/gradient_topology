@@ -92,12 +92,22 @@ edge_attr(data2)
 
 #Sort and plot the matrix in a way that facilitates visualizing the compound
 #topology, if the network is really structured in that way.
+sv <- svd(scale(data, center = TRUE, scale = TRUE))
+row_order <- order(sv$u[, 1])
+col_order <- order(sv$v[, 1])
+Xo <- data[row_order, col_order]
+
 png(filename = "Figures/matrix.png", res= 300, height= 3000, width= 3500)
-par(mfrow=c(1,1),mar=c(1,1,1,5))
+par(mfrow=c(1,2),mar=c(1,1,1,5))
+
+visweb(Xo,
+       type = "none",
+       labsize = 0.7)
 
 visweb(data,
        type = "diagonal",
        labsize = 0.7)
+
 
 par(mfrow=c(1,1))
 dev.off()
@@ -532,8 +542,6 @@ for (b in seq_along(nulls)) {
     fail_count <- fail_count + 1
   } else {
     sn <- sv_null$d
-    #sn <-sn[sn>=0.05]
-    #k<- seq_along(sn)
     if (all(is.finite(sn)) && all(sn > 0)) {
       null_scree_slope[b] <- coef(lm(log(sn) ~ k))[2]
     } else {
