@@ -87,10 +87,10 @@ show_saved_figure <- function(filename) {
 
 Before we get to analyse the interaction matrix first we need to do the following
 
-- Delete all previous objects
-- Load or install the required packages
-- Load UDFs (User Defined Functions)
-- Check if all subfolders exist and create them if not
+-   Delete all previous objects
+-   Load or install the required packages
+-   Load UDFs (User Defined Functions)
+-   Check if all subfolders exist and create them if not
 
 ```{r saved-packages}
 stage_results <- read_results("01setting_the_stage.RData", "packages")
@@ -189,9 +189,9 @@ show_checkpoint("03null_models.RData")
 
 Here we are using 3 metrics to analyse the interaction network:
 
-- C-Score (Checkerboard Score)
-- Diagonal decay
-- Scree Slope
+-   C-Score (Checkerboard Score)
+-   Diagonal decay
+-   Scree Slope
 
 Each section will include an explanation and what is to be expected from a gradient
 topology
@@ -208,12 +208,12 @@ occupying islands, overlap was defined as two species co-occurring on the same i
 C-score is the mean number of checkerboard units per species-pair of the community.
 Mathematically we define
 
-- $A = (a_{ij})_{m \, x \, n}$: The matrix representing the interactions with m rows and n
-  columns, in the original article each row was a different species and each column a
-  different island.
-- $S_{ij}$: The number of overlaps between species i and j (Row i and row j).
-- $r_i$: The total number of island species i occupy ($i^{th}$ row sum).
-- $C_{ij} = (r_i - S_{ij})(r_j - S_{ij})$: The C-score of the pair of species i and j.
+-   $A = (a_{ij})_{m \, x \, n}$: The matrix representing the interactions with m rows and
+    n columns, in the original article each row was a different species and each column a
+    different island.
+-   $S_{ij}$: The number of overlaps between species i and j (Row i and row j).
+-   $r_i$: The total number of island species i occupy ($i^{th}$ row sum).
+-   $C_{ij} = (r_i - S_{ij})(r_j - S_{ij})$: The C-score of the pair of species i and j.
 
 C-Score is then defined as C $= \frac{\sum \sum C_{ij}}{M(M-1)/2}$
 

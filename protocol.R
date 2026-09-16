@@ -1,6 +1,6 @@
 #### GRADIENT TOPOLOGY PROTOCOL ################################################
 
-#### GitHub repo: TCC---Topologia-Gradiente
+#### GitHub repo: gradient_topology
 
 #### Protocol for the assessment of gradient topology in interaction networks
 
@@ -9,7 +9,7 @@
 
 #### Ecological Synthesis Lab (SintECO): https://marcomellolab.wordpress.com
 
-#### See README: https://github.com/10297626/TCC---Topologia-Gradiente
+#### See README: https://github.com/10297626/gradient_topology
 
 
 # General instructions #########################################################
@@ -24,7 +24,7 @@ rm(list= ls())
 packages <- c("bipartite", "gdata", "ggplot2",
               "grid", "gridExtra", "here",
               "igraph", "MASS", "questionr", "Rmisc",
-              "tidyverse", "vegan")
+              "tidyverse", "vegan","progress")
 
 for (pkg in packages) {
   if (!require(pkg, character.only = TRUE)) {
@@ -197,22 +197,26 @@ nulls <- vector("list", permutations)
 # Start timer
 start_time <- Sys.time()
 
+#Progress Bar:
+pb <- progress_bar$new(
+  format ="Generating null model :number of :total [:bar] :percent ETA: :eta", total = permutations, width = 80
+)
+
 # Generate null models with progress updates
 for (i in seq_len(permutations)) {
   iteration_start <- Sys.time()
-  
-  message(sprintf("Generating null model %d of %d...", i, permutations))
-  
   nulls[[i]] <- nullmodel(data, N = 1, method = "vaznull")[[1]]
   
-  iteration_end <- Sys.time()
-  iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
-  avg_duration <- as.numeric(difftime(iteration_end, start_time, units = "secs")) / i
-  remaining_time <- avg_duration * (permutations - i)
+  # iteration_end <- Sys.time()
+  # iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
+  # avg_duration <- as.numeric(difftime(iteration_end, start_time, units = "secs")) / i
+  # remaining_time <- avg_duration * (permutations - i)
   
-  message(sprintf("Iteration %d took %.2f seconds. Estimated remaining time: %.2f minutes.",
-                  i, iteration_duration, remaining_time / 60))
+  pb$tick(token=list(number= i))
+  
+  
 }
+
 
 # Report total object size
 model_size <- utils::object.size(nulls)
@@ -240,6 +244,12 @@ obs_high <- obs_cscores[1]
 null_c_low <- numeric(length(nulls))
 null_c_high <- numeric(length(nulls))
 
+
+#Progress Bar:
+pb <- progress_bar$new(
+  format ="Processing null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
+)
+
 # Start timer
 start_time <- Sys.time()
 
@@ -247,19 +257,16 @@ start_time <- Sys.time()
 for (i in seq_along(nulls)) {
   iteration_start <- Sys.time()
   
-  message(sprintf("Processing null model %d of %d...", i, length(nulls)))
-  
   cs <- grouplevel(nulls[[i]], index = "C score")
   null_c_low[i] <- cs[2]
   null_c_high[i] <- cs[1]
   
-  iteration_end <- Sys.time()
-  iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
-  avg_duration <- as.numeric(difftime(iteration_end, start_time, units = "secs")) / i
-  remaining_time <- avg_duration * (length(nulls) - i)
-  
-  message(sprintf("Iteration %d took %.2f seconds. Estimated remaining time: %.2f minutes.",
-                  i, iteration_duration, remaining_time / 60))
+  # iteration_end <- Sys.time()
+  # iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
+  # avg_duration <- as.numeric(difftime(iteration_end, start_time, units = "secs")) / i
+  # remaining_time <- avg_duration * (length(nulls) - i)
+  # 
+  pb$tick(token=list(number= i))
 }
 
 # Report total time
@@ -353,19 +360,20 @@ i_idx <- rep(seq_len(nr), times = nc)
 j_idx <- rep(seq_len(nc), each = nr)
 dist_diag <- abs(i_idx - j_idx)
 w <- as.vector(Xo)
+model <- lm(w ~ dist_diag)
 
 # Observed statistics: linear slope and Spearman correlation
-GradDiag_slope_obs <- coef(lm(w ~ dist_diag))[2]
+GradDiag_slope_obs <- coef(model)[2]
 GradDiag_cor_obs   <- suppressWarnings(cor(w, dist_diag, method = "spearman"))
 
 
-model <- lm(w ~ dist_diag)
-GradDiag_slope_obs <- coef(model)[2]
-GradDiag_cor_obs <- suppressWarnings(cor(w, dist_diag, method = "spearman"))
 
 # ---- PLOT ----
+# Plot the Liner model to see the linear correlation model.
 
-# Basic plot with regression line
+png(filename = "Figures/DiagonalDecayLinearModel.png", res= 300, height= 3000, width= 5000)
+par(mfrow = c(1, 1), mar = c(5, 5, 4, 2))
+
 plot(dist_diag, w,
      main = paste("Diagonal Gradient Analysis"),
      xlab = "Distance from Diagonal",
@@ -382,13 +390,14 @@ text(x = max(dist_diag) * 0.7,
      y = max(w) * 0.9,
      labels = paste(
        "Slope =", round(GradDiag_slope_obs, 4),
-       "\nR² =", round(summary(model)$r.squared, 4),
        "\nSpearman =", round(GradDiag_cor_obs, 4)
      ),
      col = "darkred",
      cex = 0.9)
 
+par(mfrow=c(1,1))
 
+invisible(capture.output(dev.off()))
 
 ## Null models ####
 
@@ -455,23 +464,58 @@ save.image(here::here("Results/05gradient_diagonal_decay.RData"))
 
 ## Observed network ####
 
+
+### First Approach: All data
+
+
 # Another way to capture gradient vs nested structure is through
 # "compressibility": if the network is nested, a single principal axis
 # (PC1) explains most variation, so the eigenvalue/scree plot drops fast.
 # In a gradient, species contribute more independently, so the drop is slow.
-
 Xs <- scale(data, center = TRUE, scale = TRUE)
 s  <- svd(Xs, nu = 0, nv = 0)$d
 k  <- seq_along(s)
 
-# Observed slope of log(scree values) vs index
-Scree_slope_obs <- coef(lm(log(s) ~ k))[2]
+#The singular values of the Principal components often decrease exponentially, so by taking the natural logarithm of these values we get a linear relation
+pc <- log(s) ~k
+model <- lm(pc)
 
-plot(log(s) ~k)
-model <- rlm(log(s) ~k)
+# Observed slope of log(scree values) vs index
+Scree_slope_obs <- coef(model)[2]
+
+
+### Plotting the Principal Components and the Linear Regression Model
+
+png(filename = "Figures/ScreeSlope1st.png", res= 300, height= 3000, width= 5000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+
+plot(pc, 
+     main = paste("Scree Slope Linear Model"),
+     xlab = "Principal Component",
+     ylab = "Log of Singular Values",
+     pch = 19,
+     col = rgb(0.2, 0.4, 0.8, 0.3),
+     cex = 0.5)
+
 abline(model, col = "red", lwd = 2)
 
-## Null models ####
+
+plot(s~k,  
+     main = paste("Scree Slope"),
+     xlab = "Principal Component",
+     ylab = "Singular Values",
+     pch = 19,
+     col = rgb(0.2, 0.4, 0.8, 0.3),
+     cex = 0.5)
+
+par(mfrow = c(1,1))
+
+invisible(capture.output(dev.off()))
+
+
+### Null models
+
+
 
 null_scree_slope <- rep(NA_real_, length(nulls))
 fail_count <- 0
@@ -491,7 +535,7 @@ for (b in seq_along(nulls)) {
     #sn <-sn[sn>=0.05]
     #k<- seq_along(sn)
     if (all(is.finite(sn)) && all(sn > 0)) {
-      null_scree_slope[b] <- coef(rlm(log(sn) ~ k))[2]
+      null_scree_slope[b] <- coef(lm(log(sn) ~ k))[2]
     } else {
       null_scree_slope[b] <- NA_real_
       fail_count <- fail_count + 1
@@ -507,17 +551,18 @@ png(filename = "Figures/gradient_scree.png", res=300, height=3000, width=4000)
 par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
 
 hist(null_scree_slope,
-     main = "Scree slope (compressibility)",
+     main = "Scree slope (compressibility) All data",
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
-     xlim = c(-2,2))
+     xlim = c(-2,2)) #error need finite xlim values
 abline(v = Scree_slope_obs, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
        col = "red", lwd = 2)
 
 par(mfrow = c(1,1))
-dev.off()
+
+invisible(capture.output(dev.off()))
 
 ## P-values ####
 
@@ -532,3 +577,106 @@ cat("  P(lower) =", Scree_slope_p_lower, "  P(upper) =", Scree_slope_p_upper, "\
 
 save.image(here::here("Results/06gradient_scree.RData"))
 #load(here::here("Results/06gradient_scree.RData"))
+
+### Second Approach: Cut the Tail
+
+#For this approach we removed all principal components with singular values bellow 1,
+#following Kaiser-Guttman Rule (Kaiser criterion).
+
+
+Xs <- scale(data, center = TRUE, scale = TRUE)
+s  <- svd(Xs, nu = 0, nv = 0)$d
+
+s <- s[s>=1]
+
+k  <- seq_along(s)
+
+#The singular values of the Principal components often decrease exponentially, so by taking the natural logarithm of these values we get a linear relation
+pc <- log(s) ~k
+model <- lm(pc)
+
+# Observed slope of log(scree values) vs index
+Scree_slope_obs <- coef(model)[2]
+
+
+### Plotting the Principal Components and the Linear Regression Model
+
+
+png(filename = "Figures/ScreeSlope2st.png", res= 300, height= 3000, width= 5000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+
+plot(pc, 
+     main = paste("Scree Slope Linear Model (Kaiser criterion)"),
+     xlab = "Principal Component",
+     ylab = "Log of Singular Values",
+     pch = 19,
+     col = rgb(0.2, 0.4, 0.8, 0.3),
+     cex = 0.5)
+
+abline(model, col = "red", lwd = 2)
+
+
+plot(s~k,  
+     main = paste("Scree Slope (Kaiser criterion)"),
+     xlab = "Principal Component",
+     ylab = "Singular Values",
+     pch = 19,
+     col = rgb(0.2, 0.4, 0.8, 0.3),
+     cex = 0.5)
+
+par(mfrow = c(1,1))
+
+invisible(capture.output(dev.off()))
+
+
+### Null models
+
+
+
+null_scree_slope <- rep(NA_real_, length(nulls))
+fail_count <- 0
+for (b in seq_along(nulls)) {
+  # if you are using precomputed nulls: Xn <- nulls[[b]]
+  # Here you used simple row-shuffle null in your script:
+  Xn <- t(apply(data, 1, sample))
+  sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = TRUE), nu = 0, nv = 0)
+  if (is.null(sv_null)) {
+    sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = FALSE), nu = 0, nv = 0)
+  }
+  if (is.null(sv_null)) {
+    null_scree_slope[b] <- NA_real_
+    fail_count <- fail_count + 1
+  } else {
+    sn <- sv_null$d
+    sn <-sn[sn>=1]
+    k<- seq_along(sn)
+    if (all(is.finite(sn)) && all(sn > 0)) {
+      null_scree_slope[b] <- coef(lm(log(sn) ~ k))[2]
+    } else {
+      null_scree_slope[b] <- NA_real_
+      fail_count <- fail_count + 1
+    }
+  }
+}
+message(sprintf("%d null scree iterations failed SVD and were set to NA.", fail_count))
+# When computing p-values later, use na.rm = TRUE or explicitly handle NAs.
+
+## Distribution plots ####
+
+png(filename = "Figures/gradient_scree2.png", res=300, height=3000, width=4000)
+par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
+
+hist(null_scree_slope,
+     main = "Scree slope (compressibility) Kaiser criterion",
+     xlab = "Slope",
+     ylab = "Frequency",
+     col = "lightgray", border = "white",
+     xlim = range(c(null_scree_slope, Scree_slope_obs)))
+abline(v = Scree_slope_obs, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
+       col = "red", lwd = 2)
+
+par(mfrow = c(1,1))
+
+invisible(capture.output(dev.off()))
+
