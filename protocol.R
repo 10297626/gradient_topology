@@ -358,10 +358,12 @@ save.image(here::here("Results/04gradient_topology.RData"))
 
 # Order rows and columns by the first singular vector (SVD), aligning the
 # strongest gradient along the diagonal.
-sv <- svd(scale(data, center = TRUE, scale = TRUE))
-row_order <- order(sv$u[, 1])
-col_order <- order(sv$v[, 1])
-Xo <- data[row_order, col_order]
+
+
+#sv <- svd(scale(data, center = TRUE, scale = TRUE))
+#row_order <- order(sv$u[, 1])
+#col_order <- order(sv$v[, 1])
+#Xo <- data[row_order, col_order]
 
 
 # Build distance from diagonal for each cell
@@ -381,7 +383,7 @@ GradDiag_cor_obs   <- suppressWarnings(cor(w, dist_diag, method = "spearman"))
 # ---- PLOT ----
 # Plot the Liner model to see the linear correlation model.
 
-png(filename = "Figures/DiagonalDecayLinearModel.png", res= 300, height= 3000, width= 5000)
+png(filename = "Figures/diagonal_decay_plot.png", res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 1), mar = c(5, 5, 4, 2))
 
 plot(dist_diag, w,
@@ -425,7 +427,7 @@ for (b in seq_along(nulls)) {
 
 ## Distribution plots ####
 
-png(filename = "Figures/gradient_diagonal_decay.png", res=300, height=3000, width=5000)
+png(filename = "Figures/diagonal_decay.png", res=300, height=3000, width=5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
 hist(null_slope,
@@ -496,7 +498,7 @@ Scree_slope_obs <- coef(model)[2]
 
 ### Plotting the Principal Components and the Linear Regression Model
 
-png(filename = "Figures/ScreeSlope1st.png", res= 300, height= 3000, width= 5000)
+png(filename = "Figures/scree_slope_plot1.png", res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
 plot(pc, 
@@ -555,7 +557,7 @@ message(sprintf("%d null scree iterations failed SVD and were set to NA.", fail_
 
 ## Distribution plots ####
 
-png(filename = "Figures/gradient_scree.png", res=300, height=3000, width=4000)
+png(filename = "Figures/scree_slope.png", res=300, height=3000, width=4000)
 par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
 
 hist(null_scree_slope,
@@ -610,7 +612,7 @@ Scree_slope_obs <- coef(model)[2]
 ### Plotting the Principal Components and the Linear Regression Model
 
 
-png(filename = "Figures/ScreeSlope2st.png", res= 300, height= 3000, width= 5000)
+png(filename = "Figures/scree_slope_plot2.png", res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
 plot(pc, 
@@ -671,7 +673,7 @@ message(sprintf("%d null scree iterations failed SVD and were set to NA.", fail_
 
 ## Distribution plots ####
 
-png(filename = "Figures/gradient_scree2.png", res=300, height=3000, width=4000)
+png(filename = "Figures/scree_slope2.png", res=300, height=3000, width=4000)
 par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
 
 hist(null_scree_slope,

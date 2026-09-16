@@ -28,7 +28,7 @@ result_files <- c(
 )
 figure_files <- c(
   "matrix.png", "network.png", "cscore.png",
-  "gradient_diagonal_decay.png", "DiagonalDecayLinearModel.png", "gradient_scree.png", "gradient_scree2.png", "ScreeSlope1st.png" , "ScreeSlope2st.png"
+  "diagonal_decay.png", "diagonal_decay_plot.png", "scree_slope.png", "scree_slope2.png", "scree_slope_plot1.png" , "scree_slope_plot2.png"
 )
 required_files <- c(
   file.path("Results", result_files), file.path("Figures", figure_files)
@@ -276,7 +276,7 @@ knitr::kable(data.frame(
 ### Plot the Liner model to see the linear correlation model.
 
 ```{r diagonal-model-figure}
-show_saved_figure("DiagonalDecayLinearModel.png")
+show_saved_figure("diagonal_decay_plot.png")
 ```
 
 ### Null models
@@ -291,7 +291,7 @@ knitr::kable(data.frame(
   check.names = FALSE
 ), digits = 6, row.names = FALSE)
 
-show_saved_figure("gradient_diagonal_decay.png")
+show_saved_figure("diagonal_decay.png")
 ```
 
 ### Save the image (or load)
@@ -320,23 +320,23 @@ scree_results <- read_results(
   c("s", "k", "Scree_slope_obs", "Scree_slope_p_lower",
     "Scree_slope_p_upper", "fail_count")
 )
-knitr::kable(data.frame(
-  `Observed scree slope` = scree_results$Scree_slope_obs,
-  check.names = FALSE
-), digits = 6, row.names = FALSE)
+#knitr::kable(data.frame(
+#  `Observed scree slope` = scree_results$Scree_slope_obs,
+#  check.names = FALSE
+#), digits = 6, row.names = FALSE)
 ```
 
 ### Plotting the Principal Components and the Linear Regression Model
 
 ```{r scree-components-and-figure}
-knitr::kable(data.frame(
-  `Principal component` = scree_results$k,
-  `Saved singular value` = format(scree_results$s, digits = 7,
-                                 scientific = TRUE, trim = TRUE),
-  check.names = FALSE
-), digits = 6, row.names = FALSE)
+#knitr::kable(data.frame(
+#  `Principal component` = scree_results$k,
+#  `Saved singular value` = format(scree_results$s, digits = 7,
+#                                 scientific = TRUE, trim = TRUE),
+#  check.names = FALSE
+#), digits = 6, row.names = FALSE)
 
-show_saved_figure("ScreeSlope1st.png")
+show_saved_figure("scree_slope_plot1.png")
 ```
 
 ### Null models
@@ -350,7 +350,7 @@ knitr::kable(data.frame(
   check.names = FALSE
 ), digits = 6, row.names = FALSE)
 
-show_saved_figure("gradient_scree.png")
+show_saved_figure("scree_slope.png")
 ```
 
 ### Save the image (or load)
@@ -383,17 +383,17 @@ knitr::kable(data.frame(
 ### Plotting the Principal Components and the Linear Regression Model
 
 ```{r cut-tail-model-figure}
-knitr::kable(data.frame(
-  `Principal component` = scree_results$k,
-  `Saved singular value` = format(scree_results$s, digits = 7,
-                                 scientific = TRUE, trim = TRUE),
-  check.names = FALSE
-), digits = 6, row.names = FALSE)
-show_saved_figure("ScreeSlope2st.png")
+#knitr::kable(data.frame(
+#  `Principal component` = scree_results$k,
+#  `Saved singular value` = format(scree_results$s, digits = 7,
+#                                 scientific = TRUE, trim = TRUE),
+#  check.names = FALSE
+#), digits = 6, row.names = FALSE)
+show_saved_figure("scree_slope_plot2.png")
 ```
 
 ### Null models
 
 ```{r cut-tail-null-figure}
-show_saved_figure("gradient_scree2.png")
+show_saved_figure("scree_slope2.png")
 ```
