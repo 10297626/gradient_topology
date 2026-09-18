@@ -24,7 +24,7 @@ rm(list= ls())
 packages <- c("bipartite", "gdata", "ggplot2",
               "grid", "gridExtra", "here",
               "igraph", "MASS", "questionr", "Rmisc",
-              "tidyverse", "vegan","progress")
+              "tidyverse", "vegan","progress","ineq")
 
 for (pkg in packages) {
   if (!require(pkg, character.only = TRUE)) {
@@ -64,8 +64,12 @@ save.image(here::here("Results/01setting_the_stage.RData"))
 # The original matrix was altered so that the species name and genus were in the
 # same cell. This way the first row has the ants species and the first column 
 # the plant species
-data <- as.matrix(read.csv2(here::here("Data", "fonseca&ganade.csv"),
-                            row.names = 1 ))
+
+#Expected gradient
+data <- as.matrix(read.csv2(here::here("Data", "fonseca&ganade.csv"), row.names = 1 ))
+
+#Expected nested
+#data <- as.matrix(read.csv2(here::here("Data", "vizentin-bugoni_et_al_2016_complementary.csv"), row.names = 1 ))
 
 
 #Inspect the matrix object
@@ -92,20 +96,12 @@ edge_attr(data2)
 
 #Sort and plot the matrix in a way that facilitates visualizing the compound
 #topology, if the network is really structured in that way.
-sv <- svd(scale(data, center = TRUE, scale = TRUE))
-row_order <- order(sv$u[, 1])
-col_order <- order(sv$v[, 1])
-Xo <- data[row_order, col_order]
 
-png(filename = "Figures/matrix.png", res= 300, height= 3000, width= 3500)
-par(mfrow=c(1,2),mar=c(1,1,1,5))
-
-visweb(Xo,
-       type = "none",
-       labsize = 0.7)
+png(filename = "Figures/matrix.png", res= 300, height= 3000, width= 7000)
+par(mfrow=c(1,1),mar=c(1,1,1,5))
 
 visweb(data,
-       type = "diagonal",
+       type = "nested",
        labsize = 0.7)
 
 
@@ -215,7 +211,7 @@ pb <- progress_bar$new(
 # Generate null models with progress updates
 for (i in seq_len(permutations)) {
   iteration_start <- Sys.time()
-  nulls[[i]] <- nullmodel(data, N = 1, method = "vaznull")[[1]]
+  nulls[[i]] <- nullmodel(data, N = 1, method = "r2dtable")[[1]]
   
   # iteration_end <- Sys.time()
   # iteration_duration <- as.numeric(difftime(iteration_end, iteration_start, units = "secs"))
@@ -356,23 +352,81 @@ save.image(here::here("Results/04gradient_topology.RData"))
 # away from it. This captures the essence of a gradient topology, in which
 # species are ordered along a single axis and interactions weaken with distance.
 
+# Build distance from diagonal for each cell
+nr <- nrow(data); nc <- ncol(data)
+
+
+
+#Changing formula to calculate distance on a rectangular matrix
+# Square matrix dist_diag <- abs(i_idx - j_idx)
+#for rectangular matrices its best to use a different formula
+#example
+D1 <- abs(row(data) - col(data)) #Old formula
+D2 <-  abs((row(data) - 1) / (nr - 1) - (col(data) - 1) / (nc - 1)) # New one
+
+#plotting the distances of both methods as a heatmap, not included in the rmd
+#its mostly to visualise the difference between each method
+png(filename = "Figures/diag_dist.png", res= 300, height= 3000, width= 6500)
+par(mfrow=c(1,2),mar=c(1,1,1,5))
+
+image(t(D1)[, nr:1],main = "Old")  
+
+image(t(D2)[, nr:1],main = "New")  
+
+par(mfrow=c(1,1))
+dev.off()
+
+
+
 # Order rows and columns by the first singular vector (SVD), aligning the
 # strongest gradient along the diagonal.
 
+sv <- svd(scale(data, center = TRUE, scale = TRUE))
+row_order <- order(sv$u[, 1])
+col_order <- order(sv$v[, 1])
+Xo <- data[row_order, col_order]
 
-#sv <- svd(scale(data, center = TRUE, scale = TRUE))
-#row_order <- order(sv$u[, 1])
-#col_order <- order(sv$v[, 1])
-#Xo <- data[row_order, col_order]
+ca <- cca(data)
+Xo <- data[order(scores(ca, display = "sites", choices = 1), 
+                 decreasing = TRUE), order(scores(ca, display = "species", 
+                                                  choices = 1), decreasing = TRUE)]
 
-
-# Build distance from diagonal for each cell
-nr <- nrow(Xo); nc <- ncol(Xo)
+w <- as.vector(Xo)
 i_idx <- rep(seq_len(nr), times = nc)
 j_idx <- rep(seq_len(nc), each = nr)
-dist_diag <- abs(i_idx - j_idx)
-w <- as.vector(Xo)
+dist_diag <-  abs((i_idx - 1) / (nr - 1) - (j_idx - 1) / (nc - 1))
+
+ord <- order(dist_diag)
+total_w <- sum(w)
+cum_w <- cumsum(w[ord])/total_w
+dist_95 <- approx(cum_w, dist_diag[ord], xout=0.95)$y
+
+
+png(filename = "Figures/lorenzFonseca.png", res= 300, height= 3000, width= 6500)
+par(mfrow=c(1,1))
+plot( dist_diag[ord],cum_w, type="o",axes = FALSE)
+axis(1, at = seq(0,1,by= 0.05))   
+axis(2, at = seq(0,1,by= 0.05)) 
+abline(0.95, 0, col = "red", lwd = 2)
+text(x = 0.7,
+     y = 0.9,
+     labels = paste(
+       "Distance when cum_w is at 95% =", round(dist_95, 4)
+     ), 
+     col = "red",
+     cex = 0.9
+)
+par(mfrow=c(1,1))
+dev.off()
+
+#Removing where there is no interaction to remove noise
+#As most interaction matrices are sparse
+#present <- w != 0
+
+
+
 model <- lm(w ~ dist_diag)
+
 
 # Observed statistics: linear slope and Spearman correlation
 GradDiag_slope_obs <- coef(model)[2]
@@ -383,7 +437,7 @@ GradDiag_cor_obs   <- suppressWarnings(cor(w, dist_diag, method = "spearman"))
 # ---- PLOT ----
 # Plot the Liner model to see the linear correlation model.
 
-png(filename = "Figures/diagonal_decay_plot.png", res= 300, height= 3000, width= 5000)
+png(filename = "Figures/diagonal_decay_plotF.png", res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 1), mar = c(5, 5, 4, 2))
 
 plot(dist_diag, w,
@@ -391,8 +445,9 @@ plot(dist_diag, w,
      xlab = "Distance from Diagonal",
      ylab = "Matrix Value (w)",
      pch = 19,
-     col = rgb(0.2, 0.4, 0.8, 0.3),
-     cex = 0.5)
+     col = "black",
+     cex = 0.5
+     )
 
 # Add regression line
 abline(model, col = "red", lwd = 2)
@@ -405,7 +460,8 @@ text(x = max(dist_diag) * 0.7,
        "\nSpearman =", round(GradDiag_cor_obs, 4)
      ),
      col = "darkred",
-     cex = 0.9)
+     cex = 0.9
+     )
 
 par(mfrow=c(1,1))
 
@@ -421,8 +477,9 @@ null_cor   <- numeric(length(nulls))
 for (b in seq_along(nulls)) {
   Xn <- t(apply(Xo, 1, sample))
   wn <- as.vector(Xn)
-  null_slope[b] <- coef(lm(wn ~ dist_diag))[2]
-  null_cor[b]   <- suppressWarnings(cor(wn, dist_diag, method = "spearman"))
+  presentn <- wn != 0
+  null_slope[b] <- coef(lm(wn[presentn] ~ dist_diag[presentn]))[2]
+  null_cor[b]   <- suppressWarnings(cor(wn[presentn], dist_diag[presentn], method = "spearman"))
 }
 
 ## Distribution plots ####
@@ -506,8 +563,9 @@ plot(pc,
      xlab = "Principal Component",
      ylab = "Log of Singular Values",
      pch = 19,
-     col = rgb(0.2, 0.4, 0.8, 0.3),
-     cex = 0.5)
+     col = "black",
+     cex = 0.5
+     )
 
 abline(model, col = "red", lwd = 2)
 
@@ -517,8 +575,9 @@ plot(s~k,
      xlab = "Principal Component",
      ylab = "Singular Values",
      pch = 19,
-     col = rgb(0.2, 0.4, 0.8, 0.3),
-     cex = 0.5)
+     col = "black",
+     cex = 0.5
+     )
 
 par(mfrow = c(1,1))
 
@@ -620,8 +679,9 @@ plot(pc,
      xlab = "Principal Component",
      ylab = "Log of Singular Values",
      pch = 19,
-     col = rgb(0.2, 0.4, 0.8, 0.3),
-     cex = 0.5)
+     col = "black",
+     cex = 0.5
+     )
 
 abline(model, col = "red", lwd = 2)
 
@@ -631,8 +691,9 @@ plot(s~k,
      xlab = "Principal Component",
      ylab = "Singular Values",
      pch = 19,
-     col = rgb(0.2, 0.4, 0.8, 0.3),
-     cex = 0.5)
+     col = "black",
+     cex = 0.5
+     )
 
 par(mfrow = c(1,1))
 
