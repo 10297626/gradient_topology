@@ -6,9 +6,9 @@ This monograph is part of the undergraduate thesis of HS Bilbau, enrolled in the
 
 [Ecological Synthesis Lab](https://marcomellolab.wordpress.com) (Sinteco).
 
-Authors: 
+Authors: Henrique S. Bilbau & [Marco A. R. Mello](https://orcid.org/0000-0002-9098-9427).
 
-E-mail:
+E-mail: [henriquesb\@usp.br](mailto:henriquesb@usp.br){.email}.
 
 ## Disclaimer
 
