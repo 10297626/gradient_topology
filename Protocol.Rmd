@@ -24,11 +24,13 @@ knitr::opts_knit$set(root.dir = report_dir)
 result_files <- c(
   "01setting_the_stage.RData", "02the_network.RData", "03null_models.RData",
   "04gradient_topology.RData", "05gradient_diagonal_decay.RData",
-  "06gradient_scree.RData", "07gradient_scree2.RData"
+  "06gradient_scree.RData"
 )
 figure_files <- c(
-  "matrix.png", "network.png", "cscore.png",
-  "diagonal_decay.png", "diagonal_decay_plot.png", "scree_slope.png", "scree_slope2.png", "scree_slope_plot1.png" , "scree_slope_plot2.png"
+  "matrix.png", "network.png", 
+  "cscore.png", "cscore_norm.png",
+  "diagonal_coefficient.png", "diagonal_coefficient_null.png", 
+  "scree_slope.png", "scree_slope_plot1.png" 
 )
 required_files <- c(
   file.path("Results", result_files), file.path("Figures", figure_files)
@@ -134,6 +136,7 @@ knitr::kable(data.frame(
 ```
 
 ## Plot the matrix
+Here we show the matrix as it is originally, and after ordering using Canonical Component Analysis (CCA) to see the diagonal gradient.
 
 ```{r matrix-figure}
 show_saved_figure("matrix.png")
@@ -167,14 +170,14 @@ generate very similar matrices.
 
 ```{r saved-null-models}
 null_results <- read_results(
-  "03null_models.RData", c("permutations", "model_size", "total_time")
+  "03null_models.RData", c("permutations", "model_size", "total_time","null_method")
 )
 knitr::kable(data.frame(
   `Saved quantity` = c("Permutations", "Null-model object size",
-                       "Null-model generation time"),
+                       "Null-model generation time","Method to generate models"),
   Value = c(as.character(null_results$permutations),
             format(null_results$model_size, units = "auto"),
-            format(null_results$total_time)),
+            format(null_results$total_time), null_results$null_method),
   check.names = FALSE
 ), row.names = FALSE)
 ```
@@ -224,10 +227,26 @@ based on the columns.
 In interaction networks with gradient topology we expect a higher C-Score (Both trophic
 levels) than the Null models.
 
+Normalized C-score
+```{r norm-cscore}
+cscore_results <- read_results(
+  "04gradient_topology.RData",
+  c( "obs_low_norm", "obs_high_norm")
+)
+knitr::kable(data.frame(
+  `Trophic level` = c("Lower (rows)", "Higher (columns)"),
+  `Observed C-score` = c(cscore_results$obs_low_norm, cscore_results$obs_high_norm),
+  check.names = FALSE
+), digits = 6, row.names = FALSE)
+
+show_saved_figure("cscore_norm.png")
+```
+
+Normal C-score
 ```{r saved-cscore}
 cscore_results <- read_results(
   "04gradient_topology.RData",
-  c("obs_low", "obs_high", "Grad_mean_low", "Grad_mean_high",
+  c( "obs_low", "obs_high", "Grad_mean_low", "Grad_mean_high",
     "Grad_p_low_upper", "Grad_p_low_lower",
     "Grad_p_high_upper", "Grad_p_high_lower")
 )
@@ -255,44 +274,37 @@ show_checkpoint("04gradient_topology.RData")
 ## Second method: Diagonal Decay (Weighted)
 
 The idea here is to test whether interaction weights concentrate near the diagonal of the
-interaction matrix (after ordering), and decay as we move away from it. This captures the
-essence of a gradient topology, in which species are ordered along a single axis and
-interactions weaken with distance.
+interaction matrix (after ordering). To do this we first calculate the distance of each cell from the rectangular diagonal using the formula:
+$A_{mxn} = $Matriz with m rows and n columns:
+
+$d(i,j) = |\frac{i-1}{m-1} - \frac{j-1}{n-1}|$
+
+This way (1,1) and (m,n) have 0 distance from diagonal, and (1,n) and (m,1) have 1 of distance from diagonal.
+
+After that we plot the cumulative values of the interactions over the distance from the diagonal. With this we calculate 3 metrics:
+
+1 - The relative distance required to reach 95% of total interactions
+2 - The total area beneath curve plotted with cumulative distribution
+3 - A Diagonal coefficient inspired by the Gini coefficient calculated by doing $\frac{A}{A+B}$ where A and B are the areas in the image.
+```{r saved-diagonal-coefficient}
+show_saved_figure("diagonal_coefficient.png")
+```
 
 ```{r saved-diagonal-decay}
 diagonal_results <- read_results(
   "05gradient_diagonal_decay.RData",
-  c("GradDiag_slope_obs", "GradDiag_cor_obs",
-    "GradDiag_slope_p_lower", "GradDiag_slope_p_upper",
-    "GradDiag_cor_p_lower", "GradDiag_cor_p_upper")
+  c("area_obs", "gini_obs")
 )
+
 knitr::kable(data.frame(
-  Statistic = c("Slope", "Spearman correlation"),
-  Observed = c(diagonal_results$GradDiag_slope_obs,
-               diagonal_results$GradDiag_cor_obs)
-), digits = 6, row.names = FALSE)
+  Statistic = c("Total Area", "Diagonal Coefficient"),
+  Observed = c(diagonal_results$area_obs,
+               diagonal_results$gini_obs)
+  
+), digits = 6, row.names = TRUE)
+show_saved_figure("diagonal_coefficient_null.png")
 ```
 
-### Plot the Liner model to see the linear correlation model.
-
-```{r diagonal-model-figure}
-show_saved_figure("diagonal_decay_plot.png")
-```
-
-### Null models
-
-```{r saved-diagonal-null-comparison}
-knitr::kable(data.frame(
-  Statistic = c("Slope", "Spearman correlation"),
-  `Lower-tail p-value` = c(diagonal_results$GradDiag_slope_p_lower,
-                          diagonal_results$GradDiag_cor_p_lower),
-  `Upper-tail p-value` = c(diagonal_results$GradDiag_slope_p_upper,
-                          diagonal_results$GradDiag_cor_p_upper),
-  check.names = FALSE
-), digits = 6, row.names = FALSE)
-
-show_saved_figure("diagonal_decay.png")
-```
 
 ### Save the image (or load)
 
