@@ -66,13 +66,13 @@ save.image(here::here("Results/01setting_the_stage.RData"))
 # the plant species
 
 #Expected gradient
-data <- as.matrix(read.csv2(here::here("Data", "fonseca&ganade.csv"), row.names = 1 ))
+data <- as.matrix(read.csv2(here::here("Data", "fonseca.csv"), row.names = 1 ))
 
 #Expected nested
-#data <- as.matrix(read.csv2(here::here("Data", "bezerra-et-al-2009.csv"), row.names = 1 ))
+#data <- as.matrix(read.csv2(here::here("Data", "bezerra.csv"), row.names = 1 ))
 
 #Modular
-#data <- as.matrix(read.delim(here::here("Data", "network.txt"), row.names = 1))
+#data <- as.matrix(read.csv2(here::here("Data", "queiroz.csv"), row.names = 1 ))
 
 #Inspect the matrix object
 class(data)
@@ -80,7 +80,6 @@ dim(data)
 min(data)
 max(data)
 data
-
 
 #Convert the network from matrix into igraph format
 data2 <- graph_from_biadjacency_matrix(data, directed = F, weighted = TRUE) 
@@ -201,14 +200,14 @@ save.image(here::here("Results/02the_network.RData"))
 # the number of permutations to be used. Start small.
 
 #Set the number of permutations to be used in all null model analyses.
-permutations <- 1000
+permutations <- 10000
 
 #Set seed
 set.seed(123)
 
 #Generate randomized matrices
 # Preallocate list to store null models
-nulls <- vector("list", permutations)
+nulls  <- vector("list", permutations)
 
 # Start timer
 start_time <- Sys.time()
@@ -217,7 +216,7 @@ start_time <- Sys.time()
 pb <- progress_bar$new(
   format ="Generating null model :number of :total [:bar] :percent ETA: :eta", total = permutations, width = 80
 )
-null_method = "r2dtable"
+null_method = "vaznull"
 # Generate null models with progress updates
 for (i in seq_len(permutations)) {
   iteration_start <- Sys.time()
@@ -252,64 +251,64 @@ obs_high_norm <- obs_cscores_norm[1]
 
 ## Null models ####
 
-# Preallocate vectors for C-scores from null models
-null_c_low_norm <- numeric(length(nulls))
-null_c_high_norm <- numeric(length(nulls))
-
-
-#Progress Bar:
-pb <- progress_bar$new(
-  format ="Processing null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
-)
-
-# Start timer
-start_time <- Sys.time()
-
-# Loop through null models with progress and time estimation
-for (i in seq_along(nulls)) {
-  iteration_start <- Sys.time()
-  
-  cs <- grouplevel(nulls[[i]], index = "C score")
-  null_c_low_norm[i] <- cs[2]
-  null_c_high_norm[i] <- cs[1]
-  pb$tick(token=list(number= i))
-}
-
-
-# Report total time
-total_time_norm <- difftime(Sys.time(), start_time, units = "mins")
-message(sprintf("Total time to extract all normalised C-scores: %.2f minutes.", total_time_norm))
-
-
-## Distribution plots ####
-
-#Plot the observed value against the distribution of randomized values
-png(filename = "Figures/cscore_norm.png", res= 300, height= 3000, width= 5000)
-par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
-
-hist(null_c_low_norm,
-     main = "C-score normalized: Lower Trophic Level (Rows)",
-     xlab = "C-score",
-     ylab = "Frequency",
-     col = "lightgray",
-     border = "white",
-     xlim = range(c(null_c_low_norm, obs_low_norm)))
-abline(v = obs_low_norm, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(obs_low_norm, 3)), col = "red", lwd = 2)
-
-hist(null_c_high_norm,
-     main = "C-score normalized: Higher Trophic Level (Columns)",
-     xlab = "C-score",
-     ylab = "Frequency",
-     col = "lightgray",
-     border = "white",
-     xlim =range(c(null_c_high_norm, obs_high_norm)))
-abline(v = obs_high_norm, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(obs_high_norm, 3)), col = "red", lwd = 2)
-
-par(mfrow=c(1,1))
-dev.off()
-
+# # Preallocate vectors for C-scores from null models
+# null_c_low_norm <- numeric(length(nulls))
+# null_c_high_norm <- numeric(length(nulls))
+# 
+# 
+# #Progress Bar:
+# pb <- progress_bar$new(
+#   format ="Processing null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
+# )
+# 
+# # Start timer
+# start_time <- Sys.time()
+# 
+# # Loop through null models with progress and time estimation
+# for (i in seq_along(nulls)) {
+#   iteration_start <- Sys.time()
+#   
+#   cs <- grouplevel(nulls[[i]], index = "C score")
+#   null_c_low_norm[i] <- cs[2]
+#   null_c_high_norm[i] <- cs[1]
+#   pb$tick(token=list(number= i))
+# }
+# 
+# 
+# # Report total time
+# total_time_norm <- difftime(Sys.time(), start_time, units = "mins")
+# message(sprintf("Total time to extract all normalised C-scores: %.2f minutes.", total_time_norm))
+# 
+# 
+# ## Distribution plots ####
+# 
+# #Plot the observed value against the distribution of randomized values
+# png(filename = "Figures/cscore_norm.png", res= 300, height= 3000, width= 5000)
+# par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+# 
+# hist(null_c_low_norm,
+#      main = "C-score normalized: Lower Trophic Level (Rows)",
+#      xlab = "C-score",
+#      ylab = "Frequency",
+#      col = "lightgray",
+#      border = "white",
+#      xlim = range(c(null_c_low_norm, obs_low_norm)))
+# abline(v = obs_low_norm, col = "red", lwd = 2)
+# legend("topright", legend = paste("Observed =", round(obs_low_norm, 3)), col = "red", lwd = 2)
+# 
+# hist(null_c_high_norm,
+#      main = "C-score normalized: Higher Trophic Level (Columns)",
+#      xlab = "C-score",
+#      ylab = "Frequency",
+#      col = "lightgray",
+#      border = "white",
+#      xlim =range(c(null_c_high_norm, obs_high_norm)))
+# abline(v = obs_high_norm, col = "red", lwd = 2)
+# legend("topright", legend = paste("Observed =", round(obs_high_norm, 3)), col = "red", lwd = 2)
+# 
+# par(mfrow=c(1,1))
+# dev.off()
+# 
 
 #Now not normalized C- score
 
@@ -349,6 +348,9 @@ message(sprintf("Total time to extract all C-scores: %.2f minutes.", total_time)
 
 
 ## Distribution plots ####
+ses_cscore_low  <- (obs_low - mean(null_c_low))/ sd(null_c_low)
+ses_cscore_high <- (obs_high - mean(null_c_high))/ sd(null_c_high)
+
 
 #Plot the observed value against the distribution of randomized values
 png(filename = "Figures/cscore.png", res= 300, height= 3000, width= 5000)
@@ -362,7 +364,7 @@ hist(null_c_low,
      border = "white",
      xlim = range(c(null_c_low, obs_low)))
 abline(v = obs_low, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(obs_low, 3)), col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_low, 3),"\n SES: ",round(ses_cscore_low,3) ), col = "red", lwd = 2)
 
 hist(null_c_high,
      main = "C-score: Higher Trophic Level (Columns)",
@@ -372,7 +374,7 @@ hist(null_c_high,
      border = "white",
      xlim = range(c(null_c_high, obs_high)))
 abline(v = obs_high, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(obs_high, 3)), col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_high, 3) ,"\n SES: ",round(ses_cscore_high,3) ), col = "red", lwd = 2)
 
 par(mfrow=c(1,1))
 dev.off()
@@ -403,6 +405,8 @@ cat("  Observed c-score:", obs_high, "\n")
 cat("  Mean null c-scores:", Grad_mean_high, "\n")
 cat("  Upper tail p-value:", Grad_p_high_upper, "\n")
 cat("  Lower tail p-value:", Grad_p_high_lower, "\n")
+
+
 
 
 ## Partial image ####
@@ -536,6 +540,12 @@ dev.off()
 # Preallocate vectors
 null_area <- numeric(length(nulls))
 null_gini <- numeric(length(nulls))
+
+#Progress Bar
+pb <- progress_bar$new(
+  format ="Processing null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
+)
+
 # Loop through null matrices 
 for (b in seq(length(nulls))) {
   ca_n <- cca(nulls[[b]])
@@ -567,13 +577,17 @@ for (b in seq(length(nulls))) {
   gini <- (area -0.5)/0.5
   null_gini[b]<- gini 
   null_area[b]<- area
+  pb$tick(token=list(number= b))
   
 }
 
 ## Distribution plots ####
 
-png(filename = "Figures/diagonal_coefficient_null.png", res=300, height=3000, width=6000)
-par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+ses_diagonal  <- (gini_obs - mean(null_gini))/ sd(null_gini)
+
+
+png(filename = "Figures/diagonal_coefficient_null.png", res=300, height=3000, width=3000)
+par(mfrow = c(1, 1), mar = c(5, 5, 4, 2))
 
 hist(null_gini,
      main = "Diagonal Coefficient",
@@ -582,18 +596,9 @@ hist(null_gini,
      col = "lightgray", border = "white",
      xlim = c(0,1))
 abline(v = gini_obs, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(gini_obs, 3)),
+legend("topright", legend = paste("Observed =", round(gini_obs, 3),"\n SES: ",round(ses_diagonal,3) ),
        col = "red", lwd = 2)
 
-hist(null_area,
-     main = "Total Area",
-     xlab = "Slope",
-     ylab = "Frequency",
-     col = "lightgray", border = "white",
-     xlim = c(0,1))
-abline(v = area_obs, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(area_obs, 3)),
-       col = "red", lwd = 2)
 par(mfrow = c(1,1))
 dev.off()
 
@@ -611,6 +616,9 @@ cat("  P(lower) =", GradDiag_area_p_lower, "  P(upper) =", GradDiag_area_p_upper
 cat("Diagonal Coefficient:\n")
 cat("  Observed =", gini_obs, "\n")
 cat("  P(lower) =", GradDiag_gini_p_lower, "  P(upper) =", GradDiag_gini_p_upper, "\n")
+
+
+ses_diagonal  <- (gini_obs - mean(null_gini))/ sd(null_gini)
 
 
 ## Partial image ####
@@ -869,4 +877,6 @@ save.image(here::here("Results/06gradient_scree.RData"))
 # save.image(here::here("Results/07gradient_scree2.RData"))
 # #load(here::here("Results/07gradient_scree2.RData"))
 # 
-
+cat(ses_cscore_low)
+cat(ses_cscore_high)
+cat(ses_diagonal)
