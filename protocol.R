@@ -203,40 +203,33 @@ save.image(here::here("Results/02the_network.RData"))
 permutations <- 10000
 
 #Set seed
-set.seed(123)
-
-#Generate randomized matrices
-# Preallocate list to store null models
-nulls  <- vector("list", permutations)
+null_seed <- 123
 
 # Start timer
 start_time <- Sys.time()
 
-#Progress Bar:
-pb <- progress_bar$new(
-  format ="Generating null model :number of :total [:bar] :percent ETA: :eta", total = permutations, width = 80
-)
-null_method = "vaznull"
-# Generate null models with progress updates
-for (i in seq_len(permutations)) {
-  iteration_start <- Sys.time()
-  nulls[[i]] <- nullmodel(data, N = 1, method = null_method)[[1]]
-  pb$tick(token=list(number= i))
-  }
+
+#r2dtable null models
+model_r2d <- vegan::nullmodel(data,"r2dtable")
+nulls_r2d <- simulate(model_r2d,nsim=permutations, seed=null_seed)
+
+#Quasiswap_count or swap.web
+model_quasi <- vegan::nullmodel(data,"quasiswap_count")
+nulls_quasi <-simulate(model_quasi,nsim=permutations, seed=null_seed)
 
 
 # Report total object size
-model_size <- utils::object.size(nulls)
-message(sprintf("Total object size: %s", format(model_size, units = "auto")))
+model_size_r2d <- utils::object.size(nulls_r2d)
+model_size_quasi <- utils::object.size(nulls_quasi)
+message(sprintf("Total object size r2d: %s \nTotal object size quasi: %s", format(model_size_r2d, units = "auto")
+                              , format(model_size_quasi, units = "auto", )))
 
 # Report total execution time
 total_time <- difftime(Sys.time(), start_time, units = "mins")
-message(sprintf("Total time to generate all null models: %.2f minutes.", total_time))
+message(sprintf("Total time to generate all %d null models: %.2f minutes.", permutations,total_time))
 
 save.image(here::here("Results/03null_models.RData"))
 #load(here::here("Results/03null_models.RData"))
-
-
 ##############################################################################
 
 #Gradient Topology
@@ -244,73 +237,12 @@ save.image(here::here("Results/03null_models.RData"))
 
 #We want to compare normalized and not normalized C-scores
 
-#First normalized C
+#First normalized C score for comparison between matrixes
 obs_cscores_norm <-grouplevel(data, index = "C score")
 obs_low_norm<- obs_cscores_norm[2]
 obs_high_norm <- obs_cscores_norm[1]
 
-## Null models ####
-
-# # Preallocate vectors for C-scores from null models
-# null_c_low_norm <- numeric(length(nulls))
-# null_c_high_norm <- numeric(length(nulls))
-# 
-# 
-# #Progress Bar:
-# pb <- progress_bar$new(
-#   format ="Processing null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
-# )
-# 
-# # Start timer
-# start_time <- Sys.time()
-# 
-# # Loop through null models with progress and time estimation
-# for (i in seq_along(nulls)) {
-#   iteration_start <- Sys.time()
-#   
-#   cs <- grouplevel(nulls[[i]], index = "C score")
-#   null_c_low_norm[i] <- cs[2]
-#   null_c_high_norm[i] <- cs[1]
-#   pb$tick(token=list(number= i))
-# }
-# 
-# 
-# # Report total time
-# total_time_norm <- difftime(Sys.time(), start_time, units = "mins")
-# message(sprintf("Total time to extract all normalised C-scores: %.2f minutes.", total_time_norm))
-# 
-# 
-# ## Distribution plots ####
-# 
-# #Plot the observed value against the distribution of randomized values
-# png(filename = "Figures/cscore_norm.png", res= 300, height= 3000, width= 5000)
-# par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
-# 
-# hist(null_c_low_norm,
-#      main = "C-score normalized: Lower Trophic Level (Rows)",
-#      xlab = "C-score",
-#      ylab = "Frequency",
-#      col = "lightgray",
-#      border = "white",
-#      xlim = range(c(null_c_low_norm, obs_low_norm)))
-# abline(v = obs_low_norm, col = "red", lwd = 2)
-# legend("topright", legend = paste("Observed =", round(obs_low_norm, 3)), col = "red", lwd = 2)
-# 
-# hist(null_c_high_norm,
-#      main = "C-score normalized: Higher Trophic Level (Columns)",
-#      xlab = "C-score",
-#      ylab = "Frequency",
-#      col = "lightgray",
-#      border = "white",
-#      xlim =range(c(null_c_high_norm, obs_high_norm)))
-# abline(v = obs_high_norm, col = "red", lwd = 2)
-# legend("topright", legend = paste("Observed =", round(obs_high_norm, 3)), col = "red", lwd = 2)
-# 
-# par(mfrow=c(1,1))
-# dev.off()
-# 
-
-#Now not normalized C- score
+#Now not normalized C- score for comparison with null models
 
 obs_cscores <- grouplevel(data, index = "C score",normalise= FALSE)
 obs_low<- obs_cscores[2]
@@ -319,28 +251,56 @@ obs_high <- obs_cscores[1]
 ## Null models ####
 
 # Preallocate vectors for C-scores from null models
-null_c_low <- numeric(length(nulls))
-null_c_high <- numeric(length(nulls))
+null_c_low <- list(
+  r2d  = numeric(permutations),
+  quasi= numeric(permutations))
+null_c_high <- list(
+  r2d  = numeric(permutations),
+  quasi= numeric(permutations))
+ses_cscore_low  <- list (
+  r2d = 0,
+  quasi = 0
+  )
+ses_cscore_high  <- list (
+  r2d = 0,
+  quasi = 0
+)
 
 
 #Progress Bar:
 pb <- progress_bar$new(
-  format ="Processing null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
+  format ="Processing r2d null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
 )
-
 # Start timer
 start_time <- Sys.time()
-
 # Loop through null models with progress and time estimation
-for (i in seq_along(nulls)) {
+for (i in seq_len(permutations)) {
   iteration_start <- Sys.time()
   
-  cs <- grouplevel(nulls[[i]], index = "C score",normalise= FALSE)
-  null_c_low[i] <- cs[2]
-  null_c_high[i] <- cs[1]
+  cs <- grouplevel(nulls_r2d[,,i], index = "C score",normalise= FALSE)
+  null_c_low$r2d[i] <- cs[2]
+  null_c_high$r2d[i] <- cs[1]
   pb$tick(token=list(number= i))
 }
 
+ses_cscore_low$r2d <-(obs_low - mean(null_c_low$r2d))/ sd(null_c_low$r2d)
+ses_cscore_high$r2d <- (obs_high - mean(null_c_high$r2d))/ sd(null_c_high$r2d)
+
+pb <- progress_bar$new(
+  format ="Processing quasi null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
+)
+# Loop through null models with progress and time estimation
+for (i in  seq_len(permutations)) {
+  iteration_start <- Sys.time()
+  
+  cs <- grouplevel(nulls_quasi[,,i], index = "C score",normalise= FALSE)
+  null_c_low$quasi[i] <- cs[2]
+  null_c_high$quasi[i] <- cs[1]
+  pb$tick(token=list(number= i))
+}
+
+ses_cscore_low$quasi <-(obs_low - mean(null_c_low$quasi))/ sd(null_c_low$quasi)
+ses_cscore_high$quasi <- (obs_high - mean(null_c_high$quasi))/ sd(null_c_high$quasi)
 
 # Report total time
 total_time <- difftime(Sys.time(), start_time, units = "mins")
@@ -348,63 +308,88 @@ message(sprintf("Total time to extract all C-scores: %.2f minutes.", total_time)
 
 
 ## Distribution plots ####
-ses_cscore_low  <- (obs_low - mean(null_c_low))/ sd(null_c_low)
-ses_cscore_high <- (obs_high - mean(null_c_high))/ sd(null_c_high)
+
+
 
 
 #Plot the observed value against the distribution of randomized values
-png(filename = "Figures/cscore.png", res= 300, height= 3000, width= 5000)
+png(filename = "Figures/cscore_low.png", res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
-hist(null_c_low,
-     main = "C-score: Lower Trophic Level (Rows)",
+hist(null_c_low$r2d,
+     main = "C-score: Lower Trophic Level (Rows) R2d",
      xlab = "C-score",
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
-     xlim = range(c(null_c_low, obs_low)))
+     xlim = range(c(null_c_low$r2d, obs_low)))
 abline(v = obs_low, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(obs_low, 3),"\n SES: ",round(ses_cscore_low,3) ), col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_low, 3),"\n SES: ",round(ses_cscore_low$r2d,3) ), col = "red", lwd = 2)
 
-hist(null_c_high,
-     main = "C-score: Higher Trophic Level (Columns)",
+hist(null_c_low$quasi,
+     main = "C-score: Lower Trophic Level (Rows) quasi",
      xlab = "C-score",
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
-     xlim = range(c(null_c_high, obs_high)))
-abline(v = obs_high, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(obs_high, 3) ,"\n SES: ",round(ses_cscore_high,3) ), col = "red", lwd = 2)
-
+     xlim = range(c(null_c_low$quasi, obs_low)))
+abline(v = obs_low, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_low, 3),"\n SES: ",round(ses_cscore_low$quasi,3) ), col = "red", lwd = 2)
 par(mfrow=c(1,1))
 dev.off()
 
 
+
+png(filename = "Figures/cscore_high.png", res= 300, height= 3000, width= 5000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+
+hist(null_c_high$r2d,
+     main = "C-score: Higher Trophic Level (Columns) R2d",
+     xlab = "C-score",
+     ylab = "Frequency",
+     col = "lightgray",
+     border = "white",
+     xlim = range(c(null_c_high$r2d, obs_high)))
+abline(v = obs_high, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_high, 3),"\n SES: ",round(ses_cscore_high$r2d,3) ), col = "red", lwd = 2)
+
+hist(null_c_high$quasi,
+     main = "C-score: Higher Trophic Level (Columns) quasi",
+     xlab = "C-score",
+     ylab = "Frequency",
+     col = "lightgray",
+     border = "white",
+     xlim = range(c(null_c_high$quasi, obs_high)))
+abline(v = obs_high, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_high, 3),"\n SES: ",round(ses_cscore_high$quasi,3) ), col = "red", lwd = 2)
+par(mfrow=c(1,1))
+dev.off()
+
 ## P-values ####
-
-#Estimate p-values for each tail separately
-#Lower trophic level
-Grad_p_low_upper <- mean(null_c_low >= obs_low)  # Upper tail
-Grad_p_low_lower <- mean(null_c_low <= obs_low)  # Lower tail
-Grad_mean_low <- mean(null_c_low)  # Mean of randomized values (lower trophic level)
-
-#Higher trophic level
-Grad_p_high_upper <- mean(null_c_high >= obs_high)  # Upper tail
-Grad_p_high_lower <- mean(null_c_high <= obs_high)  # Lower tail
-Grad_mean_high <- mean(null_c_high)  # Mean of randomized values (higher trophic level)
-
-#Print results
-cat("Lower trophic level:\n")
-cat("  Observed c-score:", obs_low, "\n")
-cat("  Mean null c-scores:", Grad_mean_low, "\n")
-cat("  Upper tail p-value:", Grad_p_low_upper, "\n")
-cat("  Lower tail p-value:", Grad_p_low_lower, "\n\n")
-
-cat("Higher trophic level:\n")
-cat("  Observed c-score:", obs_high, "\n")
-cat("  Mean null c-scores:", Grad_mean_high, "\n")
-cat("  Upper tail p-value:", Grad_p_high_upper, "\n")
-cat("  Lower tail p-value:", Grad_p_high_lower, "\n")
+# 
+# #Estimate p-values for each tail separately
+# #Lower trophic level
+# Grad_p_low_upper <- mean(null_c_low >= obs_low)  # Upper tail
+# Grad_p_low_lower <- mean(null_c_low <= obs_low)  # Lower tail
+# Grad_mean_low <- mean(null_c_low)  # Mean of randomized values (lower trophic level)
+# 
+# #Higher trophic level
+# Grad_p_high_upper <- mean(null_c_high >= obs_high)  # Upper tail
+# Grad_p_high_lower <- mean(null_c_high <= obs_high)  # Lower tail
+# Grad_mean_high <- mean(null_c_high)  # Mean of randomized values (higher trophic level)
+# 
+# #Print results
+# cat("Lower trophic level:\n")
+# cat("  Observed c-score:", obs_low, "\n")
+# cat("  Mean null c-scores:", Grad_mean_low, "\n")
+# cat("  Upper tail p-value:", Grad_p_low_upper, "\n")
+# cat("  Lower tail p-value:", Grad_p_low_lower, "\n\n")
+# 
+# cat("Higher trophic level:\n")
+# cat("  Observed c-score:", obs_high, "\n")
+# cat("  Mean null c-scores:", Grad_mean_high, "\n")
+# cat("  Upper tail p-value:", Grad_p_high_upper, "\n")
+# cat("  Lower tail p-value:", Grad_p_high_lower, "\n")
 
 
 
@@ -424,6 +409,27 @@ save.image(here::here("Results/04gradient_topology.RData"))
 # away from it. This captures the essence of a gradient topology, in which
 # species are ordered along a single axis and interactions weaken with distance.
 
+areafun <- function(data){
+  nr <- nrow(data); nc <- ncol(data)
+  D <-  abs((row(data) - 1) / (nr - 1) - (col(data) - 1) / (nc - 1))
+  ca <- cca(data)
+  Xo <- data[order(scores(ca, display = "sites", choices = 1),
+                   decreasing = TRUE), order(scores(ca, display = "species",
+                                                    choices = 1), decreasing = TRUE)]
+  w <- as.vector(Xo)
+  dist_diag <- as.vector(D)
+  ord <- order(dist_diag)
+  cum_w <- cumsum(w[ord])/sum(w)
+   dist_95 <-  suppressWarnings(approx(cum_w, dist_diag, xout=0.95)$y)
+  area_obs <- 1 - sum(w* dist_diag) / sum(w)
+  return(area_obs)
+  
+}
+
+diagonal_r2d <- oecosimu(nulls_r2d,areafun)
+diagonal_quasi <- oecosimu(nulls_quasi,areafun)
+
+
 # Build distance from diagonal for each cell
 nr <- nrow(data); nc <- ncol(data)
 
@@ -441,8 +447,8 @@ D <-  abs((row(data) - 1) / (nr - 1) - (col(data) - 1) / (nc - 1)) # New one
 
 
 ca <- cca(data)
-Xo <- data[order(scores(ca, display = "sites", choices = 1), 
-                 decreasing = TRUE), order(scores(ca, display = "species", 
+Xo <- data[order(scores(ca, display = "sites", choices = 1),
+                 decreasing = TRUE), order(scores(ca, display = "species",
                                                   choices = 1), decreasing = TRUE)]
 
 # The values of each cell after ordering as a list
@@ -472,7 +478,7 @@ for (i in 2:length(dist_ord)){
 }
 gini_obs <- (area_obs -0.5)/0.5
 
-#plot the cumulative values over the distance from diagonal, with Areas 
+#plot the cumulative values over the distance from diagonal, with Areas
 
 png(filename = "Figures/diagonal_coefficient.png", res= 300, height= 3500, width= 3500)
 par(mfrow=c(1,1))
@@ -537,76 +543,85 @@ dev.off()
 
 ## Null models ####
 
-# Preallocate vectors
-null_area <- numeric(length(nulls))
-null_gini <- numeric(length(nulls))
+# # Preallocate vectors
+# null_area <- numeric(length(nulls))
+# null_gini <- numeric(length(nulls))
+# 
+# #Progress Bar
+# pb <- progress_bar$new(
+#   format ="Processing null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
+# )
+# 
+# # Loop through null matrices 
+# for (b in seq(length(nulls))) {
+#   ca_n <- cca(nulls[[b]])
+#   Xn <- nulls[[b]][order(scores(ca_n, display = "sites", choices = 1), 
+#                    decreasing = TRUE), order(scores(ca_n, display = "species", 
+#                                                     choices = 1), decreasing = TRUE)]
+#   
+#   # The values of each cell after ordering as a list
+#   wn <- as.vector(Xn)
+# 
+#   #ordering in ascending to plot the cumulative values
+#   ord <- order(dist_diag)
+#   total_w <- sum(wn)
+#   cum_w <- cumsum(wn[ord])/total_w
+#   #Adding (0,0) to start
+#   cum_w <- c(0,cum_w)
+#   dist_ord <-c(0,dist_diag[ord])
+#   
+#   #Calculating the area beneath the curve, to estimate how much of a diagonal the matrix is
+#   #after ordering
+#   area <- 0
+#   for (i in 2:length(dist_ord)){
+#     base = dist_ord[i] - dist_ord[i-1]
+#     #rectangle
+#     area <- area + base* cum_w[i-1]
+#     #triangle
+#     area <- area + base * (cum_w[i] -cum_w[i-1]) /2
+#   }
+#   gini <- (area -0.5)/0.5
+#   null_gini[b]<- gini 
+#   null_area[b]<- area
+#   pb$tick(token=list(number= b))
+#   
+# }
+# 
+# ## Distribution plots ####
+# 
+# ses_diagonal  <- (gini_obs - mean(null_gini))/ sd(null_gini)
 
-#Progress Bar
-pb <- progress_bar$new(
-  format ="Processing null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
-)
 
-# Loop through null matrices 
-for (b in seq(length(nulls))) {
-  ca_n <- cca(nulls[[b]])
-  Xn <- nulls[[b]][order(scores(ca_n, display = "sites", choices = 1), 
-                   decreasing = TRUE), order(scores(ca_n, display = "species", 
-                                                    choices = 1), decreasing = TRUE)]
-  
-  # The values of each cell after ordering as a list
-  wn <- as.vector(Xn)
+png(filename = "Figures/diagonal_coefficient_null.png", res=300, height=3000, width=6000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
-  #ordering in ascending to plot the cumulative values
-  ord <- order(dist_diag)
-  total_w <- sum(wn)
-  cum_w <- cumsum(wn[ord])/total_w
-  #Adding (0,0) to start
-  cum_w <- c(0,cum_w)
-  dist_ord <-c(0,dist_diag[ord])
-  
-  #Calculating the area beneath the curve, to estimate how much of a diagonal the matrix is
-  #after ordering
-  area <- 0
-  for (i in 2:length(dist_ord)){
-    base = dist_ord[i] - dist_ord[i-1]
-    #rectangle
-    area <- area + base* cum_w[i-1]
-    #triangle
-    area <- area + base * (cum_w[i] -cum_w[i-1]) /2
-  }
-  gini <- (area -0.5)/0.5
-  null_gini[b]<- gini 
-  null_area[b]<- area
-  pb$tick(token=list(number= b))
-  
-}
-
-## Distribution plots ####
-
-ses_diagonal  <- (gini_obs - mean(null_gini))/ sd(null_gini)
-
-
-png(filename = "Figures/diagonal_coefficient_null.png", res=300, height=3000, width=3000)
-par(mfrow = c(1, 1), mar = c(5, 5, 4, 2))
-
-hist(null_gini,
-     main = "Diagonal Coefficient",
+hist(diagonal_r2d$oecosimu$simulated,
+     main = "Diagonal Coefficient r",
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
-     xlim = c(0,1))
-abline(v = gini_obs, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(gini_obs, 3),"\n SES: ",round(ses_diagonal,3) ),
+     xlim = c(0.5,1))
+abline(v = diagonal_r2d$statistic, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(diagonal_r2d$statistic, 3),"\n SES: ",round(diagonal_r2d$oecosimu$z,3) ),
        col = "red", lwd = 2)
+
+
+hist(diagonal_quasi$oecosimu$simulated,
+     main = "Diagonal Coefficient q",
+     xlab = "Slope",
+     ylab = "Frequency",
+     col = "lightgray", border = "white",
+     xlim = c(0.5,1))
+abline(v = diagonal_quasi$statistic, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(diagonal_quasi$statistic, 3),"\n SES: ",round(diagonal_quasi$oecosimu$z,3) ),
+       col = "red", lwd = 2)
+
 
 par(mfrow = c(1,1))
 dev.off()
 
+readline(prompt = "Press [Enter] to continue: ")
 
-GradDiag_area_p_lower <- mean(null_area <= area_obs)
-GradDiag_area_p_upper <- mean(null_area >=area_obs)
-GradDiag_gini_p_lower <- mean(null_gini <= gini_obs)
-GradDiag_gini_p_upper <- mean(null_gini >=gini_obs)
 
 
 cat("Total Area:\n")
@@ -689,9 +704,7 @@ invisible(capture.output(dev.off()))
 null_scree_slope <- rep(NA_real_, length(nulls))
 fail_count <- 0
 for (b in seq_along(nulls)) {
-  # if you are using precomputed nulls: Xn <- nulls[[b]]
-  # Here you used simple row-shuffle null in your script:
-  Xn <- t(apply(data, 1, sample))
+  Xn <- nulls[[b]]
   sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = TRUE), nu = 0, nv = 0)
   if (is.null(sv_null)) {
     sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = FALSE), nu = 0, nv = 0)
