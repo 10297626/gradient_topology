@@ -67,13 +67,10 @@ save.image(here::here("Results/01setting_the_stage.RData"))
 # the plant species
 
 #Expected gradient
-#data <- as.matrix(read.csv2(here::here("Data", "fonseca.csv"), row.names = 1 ))
-
-
-
+data <- as.matrix(read.csv2(here::here("Data", "fonseca.csv"), row.names = 1 ))
 
 #Expected nested
-data <- as.matrix(read.csv2(here::here("Data", "bezerra.csv"), row.names = 1 ))
+#data <- as.matrix(read.csv2(here::here("Data", "bezerra.csv"), row.names = 1 ))
 
 #Modular
 #data <- as.matrix(read.csv2(here::here("Data", "queiroz.csv"), row.names = 1 ))
@@ -212,7 +209,7 @@ start_time <- Sys.time()
 
 
 #vaznull
-f <- function (x, n, ...) 
+vegan_vaz <- function (x, n, ...) 
 {
   x <- as.matrix(bipartite::empty(x))
   vaznull.fast <- function(x) {
@@ -252,13 +249,15 @@ f <- function (x, n, ...)
   replicate(n, vaznull.fast(x))
 }
 
-cs <- commsim("vazn", fun=f, binary=FALSE,
+cs <- commsim("vazn", fun=vegan_vaz, binary=FALSE,
                isSeq=FALSE, mode="integer")
 
-
+#vaznull null models
+model_vaz <- vegan::nullmodel(data,cs)
+nulls_vaz <- simulate(model_vaz,nsim=permutations, seed=null_seed)
 
 #r2dtable null models
-model_r2d <- vegan::nullmodel(data,cs)
+model_r2d <- vegan::nullmodel(data,"r2dtable")
 nulls_r2d <- simulate(model_r2d,nsim=permutations, seed=null_seed)
 
 #Quasiswap_count or swap.web
@@ -268,9 +267,12 @@ nulls_quasi <-simulate(model_quasi,nsim=permutations, seed=null_seed)
 
 # Report total object size
 model_size_r2d <- utils::object.size(nulls_r2d)
+model_size_vaz <- utils::object.size(nulls_vaz)
 model_size_quasi <- utils::object.size(nulls_quasi)
-message(sprintf("Total object size r2d: %s \nTotal object size quasi: %s", format(model_size_r2d, units = "auto")
-                              , format(model_size_quasi, units = "auto", )))
+message(sprintf("Total object size r2d: %s
+                \nTotal object size vaznull %s:
+                \nTotal object size quasi: %s", format(model_size_r2d, units = "auto"),
+                format(model_size_vaz, units = "auto" )   , format(model_size_quasi, units = "auto" )))
 
 # Report total execution time
 total_time <- difftime(Sys.time(), start_time, units = "mins")
@@ -301,26 +303,32 @@ obs_high <- obs_cscores[1]
 # Preallocate vectors for C-scores from null models
 null_c_low <- list(
   r2d  = numeric(permutations),
+  vaz  = numeric(permutations),
   quasi= numeric(permutations))
 null_c_high <- list(
   r2d  = numeric(permutations),
+  vaz  = numeric(permutations),
   quasi= numeric(permutations))
 ses_cscore_low  <- list (
   r2d = 0,
+  vaz = 0,
   quasi = 0
   )
 ses_cscore_high  <- list (
   r2d = 0,
+  vaz = 0,
   quasi = 0
 )
 
+# Start timer
+start_time <- Sys.time()
 
+
+#### r2dtable ######
 #Progress Bar:
 pb <- progress_bar$new(
   format ="Processing r2d null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
 )
-# Start timer
-start_time <- Sys.time()
 # Loop through null models with progress and time estimation
 for (i in seq_len(permutations)) {
   iteration_start <- Sys.time()
@@ -334,6 +342,26 @@ for (i in seq_len(permutations)) {
 ses_cscore_low$r2d <-(obs_low - mean(null_c_low$r2d))/ sd(null_c_low$r2d)
 ses_cscore_high$r2d <- (obs_high - mean(null_c_high$r2d))/ sd(null_c_high$r2d)
 
+#### vaznull ######
+#Progress Bar:
+pb <- progress_bar$new(
+  format ="Processing quasi null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
+)
+# Loop through null models with progress and time estimation
+for (i in  seq_len(permutations)) {
+  iteration_start <- Sys.time()
+  
+  cs <- grouplevel(nulls_vaz[,,i], index = "C score",normalise= FALSE)
+  null_c_low$vaz[i] <- cs[2]
+  null_c_high$vaz[i] <- cs[1]
+  pb$tick(token=list(number= i))
+}
+
+ses_cscore_low$vaz <-(obs_low - mean(null_c_low$vaz))/ sd(null_c_low$vaz)
+ses_cscore_high$vaz <- (obs_high - mean(null_c_high$vaz))/ sd(null_c_high$vaz)
+
+#### quasiswap ######
+#Progress Bar:
 pb <- progress_bar$new(
   format ="Processing quasi null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
 )
@@ -361,11 +389,11 @@ message(sprintf("Total time to extract all C-scores: %.2f minutes.", total_time)
 
 
 #Plot the observed value against the distribution of randomized values
-png(filename = "Figures/cscore_low.png", res= 300, height= 3000, width= 5000)
-par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+png(filename = "Figures/cscore_low.png", res= 300, height= 3000, width= 7500)
+par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
 
 hist(null_c_low$r2d,
-     main = "C-score: Lower Trophic Level (Rows) R2d",
+     main = "C-score: Lower Trophic Level (Rows) r2d",
      xlab = "C-score",
      ylab = "Frequency",
      col = "lightgray",
@@ -373,6 +401,16 @@ hist(null_c_low$r2d,
      xlim = range(c(null_c_low$r2d, obs_low)))
 abline(v = obs_low, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(obs_low, 3),"\n SES: ",round(ses_cscore_low$r2d,3) ), col = "red", lwd = 2)
+
+hist(null_c_low$vaz,
+     main = "C-score: Lower Trophic Level (Rows) vaz",
+     xlab = "C-score",
+     ylab = "Frequency",
+     col = "lightgray",
+     border = "white",
+     xlim = range(c(null_c_low$vaz, obs_low)))
+abline(v = obs_low, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_low, 3),"\n SES: ",round(ses_cscore_low$vaz,3) ), col = "red", lwd = 2)
 
 hist(null_c_low$quasi,
      main = "C-score: Lower Trophic Level (Rows) quasi",
@@ -383,13 +421,14 @@ hist(null_c_low$quasi,
      xlim = range(c(null_c_low$quasi, obs_low)))
 abline(v = obs_low, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(obs_low, 3),"\n SES: ",round(ses_cscore_low$quasi,3) ), col = "red", lwd = 2)
+
 par(mfrow=c(1,1))
 dev.off()
 
 
 
 png(filename = "Figures/cscore_high.png", res= 300, height= 3000, width= 5000)
-par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
 
 hist(null_c_high$r2d,
      main = "C-score: Higher Trophic Level (Columns) R2d",
@@ -400,6 +439,16 @@ hist(null_c_high$r2d,
      xlim = range(c(null_c_high$r2d, obs_high)))
 abline(v = obs_high, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(obs_high, 3),"\n SES: ",round(ses_cscore_high$r2d,3) ), col = "red", lwd = 2)
+
+hist(null_c_high$vaz,
+     main = "C-score: Higher Trophic Level (Columns) vaz",
+     xlab = "C-score",
+     ylab = "Frequency",
+     col = "lightgray",
+     border = "white",
+     xlim = range(c(null_c_high$vaz, obs_high)))
+abline(v = obs_high, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_high, 3),"\n SES: ",round(ses_cscore_high$vaz,3) ), col = "red", lwd = 2)
 
 hist(null_c_high$quasi,
      main = "C-score: Higher Trophic Level (Columns) quasi",
@@ -412,34 +461,6 @@ abline(v = obs_high, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(obs_high, 3),"\n SES: ",round(ses_cscore_high$quasi,3) ), col = "red", lwd = 2)
 par(mfrow=c(1,1))
 dev.off()
-
-## P-values ####
-# 
-# #Estimate p-values for each tail separately
-# #Lower trophic level
-# Grad_p_low_upper <- mean(null_c_low >= obs_low)  # Upper tail
-# Grad_p_low_lower <- mean(null_c_low <= obs_low)  # Lower tail
-# Grad_mean_low <- mean(null_c_low)  # Mean of randomized values (lower trophic level)
-# 
-# #Higher trophic level
-# Grad_p_high_upper <- mean(null_c_high >= obs_high)  # Upper tail
-# Grad_p_high_lower <- mean(null_c_high <= obs_high)  # Lower tail
-# Grad_mean_high <- mean(null_c_high)  # Mean of randomized values (higher trophic level)
-# 
-# #Print results
-# cat("Lower trophic level:\n")
-# cat("  Observed c-score:", obs_low, "\n")
-# cat("  Mean null c-scores:", Grad_mean_low, "\n")
-# cat("  Upper tail p-value:", Grad_p_low_upper, "\n")
-# cat("  Lower tail p-value:", Grad_p_low_lower, "\n\n")
-# 
-# cat("Higher trophic level:\n")
-# cat("  Observed c-score:", obs_high, "\n")
-# cat("  Mean null c-scores:", Grad_mean_high, "\n")
-# cat("  Upper tail p-value:", Grad_p_high_upper, "\n")
-# cat("  Lower tail p-value:", Grad_p_high_lower, "\n")
-
-
 
 
 ## Partial image ####
@@ -475,6 +496,7 @@ areafun <- function(data){
 }
 
 diagonal_r2d <- oecosimu(nulls_r2d,areafun)
+diagonal_vaz <- oecosimu(nulls_vaz,areafun)
 diagonal_quasi <- oecosimu(nulls_quasi,areafun)
 
 
@@ -589,62 +611,13 @@ text(x = 0.7,
 par(mfrow=c(1,1))
 dev.off()
 
-## Null models ####
-
-# # Preallocate vectors
-# null_area <- numeric(length(nulls))
-# null_gini <- numeric(length(nulls))
-# 
-# #Progress Bar
-# pb <- progress_bar$new(
-#   format ="Processing null model :number of :total [:bar] :percent ETA: :eta ", total = permutations, width = 80
-# )
-# 
-# # Loop through null matrices 
-# for (b in seq(length(nulls))) {
-#   ca_n <- cca(nulls[[b]])
-#   Xn <- nulls[[b]][order(scores(ca_n, display = "sites", choices = 1), 
-#                    decreasing = TRUE), order(scores(ca_n, display = "species", 
-#                                                     choices = 1), decreasing = TRUE)]
-#   
-#   # The values of each cell after ordering as a list
-#   wn <- as.vector(Xn)
-# 
-#   #ordering in ascending to plot the cumulative values
-#   ord <- order(dist_diag)
-#   total_w <- sum(wn)
-#   cum_w <- cumsum(wn[ord])/total_w
-#   #Adding (0,0) to start
-#   cum_w <- c(0,cum_w)
-#   dist_ord <-c(0,dist_diag[ord])
-#   
-#   #Calculating the area beneath the curve, to estimate how much of a diagonal the matrix is
-#   #after ordering
-#   area <- 0
-#   for (i in 2:length(dist_ord)){
-#     base = dist_ord[i] - dist_ord[i-1]
-#     #rectangle
-#     area <- area + base* cum_w[i-1]
-#     #triangle
-#     area <- area + base * (cum_w[i] -cum_w[i-1]) /2
-#   }
-#   gini <- (area -0.5)/0.5
-#   null_gini[b]<- gini 
-#   null_area[b]<- area
-#   pb$tick(token=list(number= b))
-#   
-# }
-# 
-# ## Distribution plots ####
-# 
-# ses_diagonal  <- (gini_obs - mean(null_gini))/ sd(null_gini)
 
 
-png(filename = "Figures/diagonal_coefficient_null.png", res=300, height=3000, width=6000)
-par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+png(filename = "Figures/diagonal_coefficient_null.png", res=300, height=3000, width=9000)
+par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
 
 hist(diagonal_r2d$oecosimu$simulated,
-     main = "Diagonal Coefficient r",
+     main = "Diagonal Coefficient r2d",
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
@@ -653,9 +626,19 @@ abline(v = diagonal_r2d$statistic, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(diagonal_r2d$statistic, 3),"\n SES: ",round(diagonal_r2d$oecosimu$z,3) ),
        col = "red", lwd = 2)
 
+hist(diagonal_vaz$oecosimu$simulated,
+     main = "Diagonal Coefficient vaz",
+     xlab = "Slope",
+     ylab = "Frequency",
+     col = "lightgray", border = "white",
+     xlim = c(0.5,1))
+abline(v = diagonal_vaz$statistic, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(diagonal_vaz$statistic, 3),"\n SES: ",round(diagonal_vaz$oecosimu$z,3) ),
+       col = "red", lwd = 2)
+
 
 hist(diagonal_quasi$oecosimu$simulated,
-     main = "Diagonal Coefficient q",
+     main = "Diagonal Coefficient quasi",
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
@@ -667,21 +650,6 @@ legend("topright", legend = paste("Observed =", round(diagonal_quasi$statistic, 
 
 par(mfrow = c(1,1))
 dev.off()
-
-# readline(prompt = "Press [Enter] to continue: ")
-# 
-# 
-# 
-# cat("Total Area:\n")
-# cat("  Observed Area =", area_obs, "\n")
-# cat("  P(lower) =", GradDiag_area_p_lower, "  P(upper) =", GradDiag_area_p_upper, "\n")
-# 
-# cat("Diagonal Coefficient:\n")
-# cat("  Observed =", gini_obs, "\n")
-# cat("  P(lower) =", GradDiag_gini_p_lower, "  P(upper) =", GradDiag_gini_p_upper, "\n")
-# 
-# 
-# ses_diagonal  <- (gini_obs - mean(null_gini))/ sd(null_gini)
 
 
 ## Partial image ####
@@ -696,114 +664,114 @@ save.image(here::here("Results/05gradient_diagonal_decay.RData"))
 
 
 ### First Approach: All data
-
-
-# Another way to capture gradient vs nested structure is through
-# "compressibility": if the network is nested, a single principal axis
-# (PC1) explains most variation, so the eigenvalue/scree plot drops fast.
-# In a gradient, species contribute more independently, so the drop is slow.
-Xs <- scale(data, center = TRUE, scale = TRUE)
-s  <- svd(Xs, nu = 0, nv = 0)$d
-k  <- seq_along(s)
-
-#The singular values of the Principal components often decrease exponentially, so by taking the natural logarithm of these values we get a linear relation
-pc <- log(s) ~k
-model <- lm(pc)
-
-# Observed slope of log(scree values) vs index
-Scree_slope_obs <- coef(model)[2]
-
-
-### Plotting the Principal Components and the Linear Regression Model
-
-png(filename = "Figures/scree_slope_plot1.png", res= 300, height= 3000, width= 5000)
-par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
-
-plot(pc, 
-     main = paste("Scree Slope Linear Model"),
-     xlab = "Principal Component",
-     ylab = "Log of Singular Values",
-     pch = 19,
-     col = "black",
-     cex = 0.5
-     )
-
-abline(model, col = "red", lwd = 2)
-
-
-plot(s~k,  
-     main = paste("Scree Slope"),
-     xlab = "Principal Component",
-     ylab = "Singular Values",
-     pch = 19,
-     col = "black",
-     cex = 0.5
-     )
-
-par(mfrow = c(1,1))
-
-invisible(capture.output(dev.off()))
-
-
-### Null models
-
-
-
-null_scree_slope <- rep(NA_real_, length(nulls))
-fail_count <- 0
-for (b in seq_along(nulls)) {
-  Xn <- nulls[[b]]
-  sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = TRUE), nu = 0, nv = 0)
-  if (is.null(sv_null)) {
-    sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = FALSE), nu = 0, nv = 0)
-  }
-  if (is.null(sv_null)) {
-    null_scree_slope[b] <- NA_real_
-    fail_count <- fail_count + 1
-  } else {
-    sn <- sv_null$d
-    if (all(is.finite(sn)) && all(sn > 0)) {
-      null_scree_slope[b] <- coef(lm(log(sn) ~ k))[2]
-    } else {
-      null_scree_slope[b] <- NA_real_
-      fail_count <- fail_count + 1
-    }
-  }
-}
-message(sprintf("%d null scree iterations failed SVD and were set to NA.", fail_count))
-# When computing p-values later, use na.rm = TRUE or explicitly handle NAs.
-
-## Distribution plots ####
-
-png(filename = "Figures/scree_slope.png", res=300, height=3000, width=4000)
-par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
-
-hist(null_scree_slope,
-     main = "Scree slope (compressibility) All data",
-     xlab = "Slope",
-     ylab = "Frequency",
-     col = "lightgray", border = "white",
-     xlim =c(-5,0)) #error need finite xlim values range(c(null_scree_slope, Scree_slope_obs))) 
-abline(v = Scree_slope_obs, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
-       col = "red", lwd = 2)
-
-par(mfrow = c(1,1))
-
-invisible(capture.output(dev.off()))
-
-## P-values ####
-
-Scree_slope_p_lower <- mean(null_scree_slope <= Scree_slope_obs)
-Scree_slope_p_upper <- mean(null_scree_slope >= Scree_slope_obs)
-
-cat("Scree slope:\n")
-cat("  Observed slope =", Scree_slope_obs, "\n")
-cat("  P(lower) =", Scree_slope_p_lower, "  P(upper) =", Scree_slope_p_upper, "\n")
-
-## Partial image ####
-
-save.image(here::here("Results/06gradient_scree.RData"))
+# 
+# 
+# # Another way to capture gradient vs nested structure is through
+# # "compressibility": if the network is nested, a single principal axis
+# # (PC1) explains most variation, so the eigenvalue/scree plot drops fast.
+# # In a gradient, species contribute more independently, so the drop is slow.
+# Xs <- scale(data, center = TRUE, scale = TRUE)
+# s  <- svd(Xs, nu = 0, nv = 0)$d
+# k  <- seq_along(s)
+# 
+# #The singular values of the Principal components often decrease exponentially, so by taking the natural logarithm of these values we get a linear relation
+# pc <- log(s) ~k
+# model <- lm(pc)
+# 
+# # Observed slope of log(scree values) vs index
+# Scree_slope_obs <- coef(model)[2]
+# 
+# 
+# ### Plotting the Principal Components and the Linear Regression Model
+# 
+# png(filename = "Figures/scree_slope_plot1.png", res= 300, height= 3000, width= 5000)
+# par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+# 
+# plot(pc, 
+#      main = paste("Scree Slope Linear Model"),
+#      xlab = "Principal Component",
+#      ylab = "Log of Singular Values",
+#      pch = 19,
+#      col = "black",
+#      cex = 0.5
+#      )
+# 
+# abline(model, col = "red", lwd = 2)
+# 
+# 
+# plot(s~k,  
+#      main = paste("Scree Slope"),
+#      xlab = "Principal Component",
+#      ylab = "Singular Values",
+#      pch = 19,
+#      col = "black",
+#      cex = 0.5
+#      )
+# 
+# par(mfrow = c(1,1))
+# 
+# invisible(capture.output(dev.off()))
+# 
+# 
+# ### Null models
+# 
+# 
+# 
+# null_scree_slope <- rep(NA_real_, length(nulls))
+# fail_count <- 0
+# for (b in seq_along(nulls)) {
+#   Xn <- nulls[[b]]
+#   sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = TRUE), nu = 0, nv = 0)
+#   if (is.null(sv_null)) {
+#     sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = FALSE), nu = 0, nv = 0)
+#   }
+#   if (is.null(sv_null)) {
+#     null_scree_slope[b] <- NA_real_
+#     fail_count <- fail_count + 1
+#   } else {
+#     sn <- sv_null$d
+#     if (all(is.finite(sn)) && all(sn > 0)) {
+#       null_scree_slope[b] <- coef(lm(log(sn) ~ k))[2]
+#     } else {
+#       null_scree_slope[b] <- NA_real_
+#       fail_count <- fail_count + 1
+#     }
+#   }
+# }
+# message(sprintf("%d null scree iterations failed SVD and were set to NA.", fail_count))
+# # When computing p-values later, use na.rm = TRUE or explicitly handle NAs.
+# 
+# ## Distribution plots ####
+# 
+# png(filename = "Figures/scree_slope.png", res=300, height=3000, width=4000)
+# par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
+# 
+# hist(null_scree_slope,
+#      main = "Scree slope (compressibility) All data",
+#      xlab = "Slope",
+#      ylab = "Frequency",
+#      col = "lightgray", border = "white",
+#      xlim =c(-5,0)) #error need finite xlim values range(c(null_scree_slope, Scree_slope_obs))) 
+# abline(v = Scree_slope_obs, col = "red", lwd = 2)
+# legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
+#        col = "red", lwd = 2)
+# 
+# par(mfrow = c(1,1))
+# 
+# invisible(capture.output(dev.off()))
+# 
+# ## P-values ####
+# 
+# Scree_slope_p_lower <- mean(null_scree_slope <= Scree_slope_obs)
+# Scree_slope_p_upper <- mean(null_scree_slope >= Scree_slope_obs)
+# 
+# cat("Scree slope:\n")
+# cat("  Observed slope =", Scree_slope_obs, "\n")
+# cat("  P(lower) =", Scree_slope_p_lower, "  P(upper) =", Scree_slope_p_upper, "\n")
+# 
+# ## Partial image ####
+# 
+# save.image(here::here("Results/06gradient_scree.RData"))
 #load(here::here("Results/06gradient_scree.RData"))
 
 ### Second Approach: Cut the Tail
@@ -938,6 +906,3 @@ save.image(here::here("Results/06gradient_scree.RData"))
 # save.image(here::here("Results/07gradient_scree2.RData"))
 # #load(here::here("Results/07gradient_scree2.RData"))
 # 
-cat(ses_cscore_low)
-cat(ses_cscore_high)
-cat(ses_diagonal)
