@@ -21,6 +21,7 @@
 rm(list= ls())
 
 #Load or install the required packages
+#Need to check if were actually using all these packages
 packages <- c("bipartite", "gdata", "ggplot2",
               "grid", "gridExtra", "here",
               "igraph", "MASS", "questionr", "Rmisc",
@@ -66,10 +67,13 @@ save.image(here::here("Results/01setting_the_stage.RData"))
 # the plant species
 
 #Expected gradient
-data <- as.matrix(read.csv2(here::here("Data", "fonseca.csv"), row.names = 1 ))
+#data <- as.matrix(read.csv2(here::here("Data", "fonseca.csv"), row.names = 1 ))
+
+
+
 
 #Expected nested
-#data <- as.matrix(read.csv2(here::here("Data", "bezerra.csv"), row.names = 1 ))
+data <- as.matrix(read.csv2(here::here("Data", "bezerra.csv"), row.names = 1 ))
 
 #Modular
 #data <- as.matrix(read.csv2(here::here("Data", "queiroz.csv"), row.names = 1 ))
@@ -89,8 +93,6 @@ class(data2)
 data2
 vertex_attr(data2)
 edge_attr(data2)
-
-
 
 ## Plot the matrix ####
 
@@ -209,8 +211,54 @@ null_seed <- 123
 start_time <- Sys.time()
 
 
+#vaznull
+f <- function (x, n, ...) 
+{
+  x <- as.matrix(bipartite::empty(x))
+  vaznull.fast <- function(x) {
+    rs.p <- rowSums(x)/sum(x)
+    cs.p <- colSums(x)/sum(x)
+    P <- P1 <- tcrossprod(rs.p, cs.p)
+    finalmat <- matrix(0, nrow(x), ncol(x))
+    n.int.finalmat <- 0
+    while (n.int.finalmat < sum(dim(x))) {
+      sel <- sample(1:length(x), 1, prob = P, replace = TRUE)
+      finalmat[sel] <- 1
+      P[outer(1 * (rowSums(finalmat) > 0), 1 * (colSums(finalmat) > 
+                                                  0)) == 1] <- 0
+      n.int.finalmat <- sum(rowSums(finalmat) > 0) + sum(colSums(finalmat) > 
+                                                           0)
+    }
+    conn.remain <- sum(x > 0) - sum(finalmat > 0)
+    if (conn.remain > 0) {
+      if (length(which(finalmat == 0)) == 1) {
+        add <- which(finalmat == 0)
+      }
+      else {
+        add <- sample(which(finalmat == 0), conn.remain, 
+                      prob = P1[finalmat == 0])
+      }
+      finalmat[add] <- 1
+    }
+    int.remain <- sum(x) - sum(finalmat)
+    if (int.remain > 0) {
+      add <- sample(which(finalmat > 0), int.remain, prob = P1[which(finalmat > 
+                                                                       0)], replace = TRUE)
+      finalmat[as.numeric(names(table(add)))] <- finalmat[as.numeric(names(table(add)))] + 
+        table(add)
+    }
+    finalmat
+  }
+  replicate(n, vaznull.fast(x))
+}
+
+cs <- commsim("vazn", fun=f, binary=FALSE,
+               isSeq=FALSE, mode="integer")
+
+
+
 #r2dtable null models
-model_r2d <- vegan::nullmodel(data,"r2dtable")
+model_r2d <- vegan::nullmodel(data,cs)
 nulls_r2d <- simulate(model_r2d,nsim=permutations, seed=null_seed)
 
 #Quasiswap_count or swap.web
@@ -620,20 +668,20 @@ legend("topright", legend = paste("Observed =", round(diagonal_quasi$statistic, 
 par(mfrow = c(1,1))
 dev.off()
 
-readline(prompt = "Press [Enter] to continue: ")
-
-
-
-cat("Total Area:\n")
-cat("  Observed Area =", area_obs, "\n")
-cat("  P(lower) =", GradDiag_area_p_lower, "  P(upper) =", GradDiag_area_p_upper, "\n")
-
-cat("Diagonal Coefficient:\n")
-cat("  Observed =", gini_obs, "\n")
-cat("  P(lower) =", GradDiag_gini_p_lower, "  P(upper) =", GradDiag_gini_p_upper, "\n")
-
-
-ses_diagonal  <- (gini_obs - mean(null_gini))/ sd(null_gini)
+# readline(prompt = "Press [Enter] to continue: ")
+# 
+# 
+# 
+# cat("Total Area:\n")
+# cat("  Observed Area =", area_obs, "\n")
+# cat("  P(lower) =", GradDiag_area_p_lower, "  P(upper) =", GradDiag_area_p_upper, "\n")
+# 
+# cat("Diagonal Coefficient:\n")
+# cat("  Observed =", gini_obs, "\n")
+# cat("  P(lower) =", GradDiag_gini_p_lower, "  P(upper) =", GradDiag_gini_p_upper, "\n")
+# 
+# 
+# ses_diagonal  <- (gini_obs - mean(null_gini))/ sd(null_gini)
 
 
 ## Partial image ####
