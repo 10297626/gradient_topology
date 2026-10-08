@@ -28,7 +28,7 @@ result_files <- c(
 )
 figure_files <- c(
   "matrix.png", "network.png", 
-  "cscore.png", "cscore_norm.png",
+  "cscore_low.png", "cscore_high.png",
   "diagonal_coefficient.png", "diagonal_coefficient_null.png", 
   "scree_slope.png", "scree_slope_plot1.png" 
 )
