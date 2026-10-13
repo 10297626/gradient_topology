@@ -22,7 +22,7 @@ rm(list= ls())
 
 #Load or install the required packages
 #Need to check if were actually using all these packages
-packages <- c("bipartite", "here",
+packages <- c("bipartite", "here","igraph",
               "vegan","progress")
 
 for (pkg in packages) {
@@ -65,13 +65,13 @@ save.image(here::here("Results/01setting_the_stage.RData"))
 # the plant species
 
 #Expected gradient
-#data <- as.matrix(read.csv2(here::here("Data", "fonseca.csv"), row.names = 1 ))
+data <- as.matrix(read.csv2(here::here("Data", "fonseca.csv"), row.names = 1 ))
 
 #Expected nested
 #data <- as.matrix(read.csv2(here::here("Data", "bezerra.csv"), row.names = 1 ))
 
 #Modular
-data <- as.matrix(read.csv2(here::here("Data", "queiroz.csv"), row.names = 1 ))
+#data <- as.matrix(read.csv2(here::here("Data", "queiroz.csv"), row.names = 1 ))
 
 
 #Convert the network from matrix into igraph format
@@ -325,106 +325,128 @@ message("Finished quasiswap_count null models.")
 total_time <- difftime(Sys.time(), start_time, units = "mins")
 message(sprintf("Total time to extract all C-scores: %.2f minutes.", total_time))
 
+#Saving values for protocol
+obs_low  <-cscore_r2d$statistic[["C.score.LL"]]
+obs_high <-cscore_r2d$statistic[["C.score.HL"]]
+cscore_ses_r2d <- list(
+  low  = cscore_r2d$oecosimu$z[["C.score.LL"]],
+  high = cscore_r2d$oecosimu$z[["C.score.HL"]]
+)
+cscore_ses_vaz <- list(
+  low  = cscore_vaz$oecosimu$z[["C.score.LL"]],
+  high = cscore_vaz$oecosimu$z[["C.score.HL"]]
+)
+cscore_ses_quasi <- list(
+  low  = cscore_quasi$oecosimu$z[["C.score.LL"]],
+  high = cscore_quasi$oecosimu$z[["C.score.HL"]]
+)
+
 
 
 ## Distribution plots ####
 #Plot the observed value against the distribution of randomized values
 
 ##### LOW LEVEL C SCORE ######################################################
-png(filename = "Figures/cscore_low.png", res= 300, height= 3000, width= 7500)
+png(filename = "Figures/cscore_low.png", res= 300, height= 3000, width= 9000)
 par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
 
 hist(cscore_r2d$oecosimu$simulated[2, ],
      main = "C-score: Lower Trophic Level (Rows) r2dtable",
+     cex.main = 2,  
      xlab = "C-score",
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
      xlim = range(c(cscore_r2d$oecosimu$simulated[2, ], 
-                    cscore_r2d$statistic[["C.score.LL"]])))
-abline(v = cscore_r2d$statistic[["C.score.LL"]], col = "red", lwd = 2)
+                    obs_low)))
+abline(v = obs_low, col = "red", lwd = 2)
 legend("topright", 
-       legend = paste("Observed =", round(cscore_r2d$statistic[["C.score.LL"]], 3),
-                      "\n SES: ",round(cscore_r2d$oecosimu$z[["C.score.LL"]],3) 
-                      ), col = "red", lwd = 2)
+       legend = paste("Observed =", round(obs_low, 3),
+                      "\n SES: ",round(cscore_ses_r2d$low,3) 
+                      ), col = "red", lwd = 2,cex    = 1.5)
 
 hist(cscore_vaz$oecosimu$simulated[2, ],
      main = "C-score: Lower Trophic Level (Rows) vaznull",
+     cex.main = 2,  
      xlab = "C-score",
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
      xlim = range(c(cscore_vaz$oecosimu$simulated[2, ], 
-                    cscore_vaz$statistic[["C.score.LL"]])))
-abline(v = cscore_r2d$statistic[["C.score.LL"]], col = "red", lwd = 2)
+                    obs_low)))
+abline(v = obs_low, col = "red", lwd = 2)
 legend("topright", 
-       legend = paste("Observed =", round(cscore_vaz$statistic[["C.score.LL"]], 3),
-                      "\n SES: ",round(cscore_vaz$oecosimu$z[["C.score.LL"]],3) 
-       ), col = "red", lwd = 2)
+       legend = paste("Observed =", round(obs_low, 3),
+                      "\n SES: ",round(cscore_ses_vaz$low,3) 
+       ), col = "red", lwd = 2,cex    = 1.5)
 
 hist(cscore_quasi$oecosimu$simulated[2, ],
      main = "C-score: Lower Trophic Level (Rows) quasiswap_count",
+     cex.main = 2,  
      xlab = "C-score",
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
      xlim = range(c(cscore_quasi$oecosimu$simulated[2, ], 
-                    cscore_quasi$statistic[["C.score.LL"]])))
-abline(v = cscore_r2d$statistic[["C.score.LL"]], col = "red", lwd = 2)
+                    obs_low)))
+abline(v = obs_low, col = "red", lwd = 2)
 legend("topright", 
-       legend = paste("Observed =", round(cscore_quasi$statistic[["C.score.LL"]], 3),
-                      "\n SES: ",round(cscore_quasi$oecosimu$z[["C.score.LL"]],3) 
-       ), col = "red", lwd = 2)
+       legend = paste("Observed =", round(obs_low, 3),
+                      "\n SES: ",round(cscore_ses_quasi$low,3) 
+       ), col = "red", lwd = 2,cex    = 1.5)
 
 par(mfrow=c(1,1))
 dev.off()
 
 
 ##### HIGH LEVEL C SCORE #####################################################
-png(filename = "Figures/cscore_high.png", res= 300, height= 3000, width= 7500)
+png(filename = "Figures/cscore_high.png", res= 300, height= 3000, width= 9000)
 par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
 
 hist(cscore_r2d$oecosimu$simulated[1, ],
      main = "C-score: Higher Trophic Level (Rows) r2dtable",
+     cex.main = 2,  
      xlab = "C-score",
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
      xlim = range(c(cscore_r2d$oecosimu$simulated[1, ], 
-                    cscore_r2d$statistic[["C.score.HL"]])))
-abline(v = cscore_r2d$statistic[["C.score.HL"]], col = "red", lwd = 2)
+                    obs_high)))
+abline(v =obs_high, col = "red", lwd = 2)
 legend("topright", 
-       legend = paste("Observed =", round(cscore_r2d$statistic[["C.score.HL"]], 3),
-                      "\n SES: ",round(cscore_r2d$oecosimu$z[["C.score.HL"]],3) 
-       ), col = "red", lwd = 2)
+       legend = paste("Observed =", round(obs_high, 3),
+                      "\n SES: ",round(cscore_ses_r2d$high,3) 
+       ), col = "red", lwd = 2,cex    = 1.5)
 
 hist(cscore_vaz$oecosimu$simulated[1, ],
      main = "C-score: Higher Trophic Level (Rows) vaznull",
+     cex.main = 2,  
      xlab = "C-score",
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
      xlim = range(c(cscore_vaz$oecosimu$simulated[1, ], 
-                    cscore_vaz$statistic[["C.score.HL"]])))
-abline(v = cscore_r2d$statistic[["C.score.HL"]], col = "red", lwd = 2)
+                    obs_high)))
+abline(v = obs_high, col = "red", lwd = 2)
 legend("topright", 
-       legend = paste("Observed =", round(cscore_vaz$statistic[["C.score.HL"]], 3),
-                      "\n SES: ",round(cscore_vaz$oecosimu$z[["C.score.HL"]],3) 
-       ), col = "red", lwd = 2)
+       legend = paste("Observed =", round(obs_high, 3),
+                      "\n SES: ",round(cscore_ses_r2d$high,3) 
+       ), col = "red", lwd = 2,cex    = 1.5)
 
 hist(cscore_quasi$oecosimu$simulated[1, ],
      main = "C-score: Higher Trophic Level (Rows) quasiswap_count",
+     cex.main = 2,  
      xlab = "C-score",
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
      xlim = range(c(cscore_quasi$oecosimu$simulated[1, ], 
-                    cscore_quasi$statistic[["C.score.HL"]])))
-abline(v = cscore_r2d$statistic[["C.score.HL"]], col = "red", lwd = 2)
+                    obs_high)))
+abline(v = obs_high, col = "red", lwd = 2)
 legend("topright", 
-       legend = paste("Observed =", round(cscore_quasi$statistic[["C.score.HL"]], 3),
-                      "\n SES: ",round(cscore_quasi$oecosimu$z[["C.score.HL"]],3) 
-       ), col = "red", lwd = 2)
+       legend = paste("Observed =", round(obs_high, 3),
+                      "\n SES: ",round(cscore_ses_r2d$high,3) 
+       ), col = "red", lwd = 2,cex    = 1.5)
 
 par(mfrow=c(1,1))
 dev.off()
@@ -462,7 +484,8 @@ areafun <- function(data){
   dist_diag <- as.vector(D)
   #area beneath the line of interaction values over distance
   area_obs <- 1 - sum(w* dist_diag) / sum(w)
-  return(area_obs)
+  gini_obs <- (area_obs -0.5)/0.5
+  return(gini_obs)
 }
 
 
@@ -593,43 +616,52 @@ message("Finished quasiswap_count null models.")
 total_time <- difftime(Sys.time(), start_time, units = "mins")
 message(sprintf("Total time to extract all diagonal areas: %.2f minutes.", total_time))
 
+#Saving values for protocol
+diagonal_ses_r2d <- diagonal_r2d$oecosimu$z
+diagonal_ses_vaz <- diagonal_vaz$oecosimu$z
+diagonal_ses_quasi <- diagonal_quasi$oecosimu$z
+
+
 
 ## Distribution plots ####
 #Plot the observed value against the distribution of randomized values
 
-png(filename = "Figures/diagonal_coefficient_null.png", res=300, height=3000, width=9000)
+png(filename = "Figures/diagonal_coefficient_null.png", res=300,height= 3000, width= 9000)
 par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
 
 hist(diagonal_r2d$oecosimu$simulated,
      main = "Diagonal Coefficient r2d",
+     cex.main = 2,  
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
-     xlim = c(0.5,1))
+     xlim = c(0,1))
 abline(v = diagonal_r2d$statistic, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(diagonal_r2d$statistic, 3),"\n SES: ",round(diagonal_r2d$oecosimu$z,3) ),
-       col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(diagonal_r2d$statistic, 3),"\n SES: ",round(diagonal_ses_r2d,3) ),
+       col = "red", lwd = 2,cex    = 1.5)
 
 hist(diagonal_vaz$oecosimu$simulated,
      main = "Diagonal Coefficient vaz",
+     cex.main = 2,  
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
-     xlim = c(0.5,1))
+     xlim = c(0,1))
 abline(v = diagonal_vaz$statistic, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(diagonal_vaz$statistic, 3),"\n SES: ",round(diagonal_vaz$oecosimu$z,3) ),
-       col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(diagonal_vaz$statistic, 3),"\n SES: ",round(diagonal_ses_vaz,3) ),
+       col = "red", lwd = 2,cex    = 1.5)
 
 
 hist(diagonal_quasi$oecosimu$simulated,
      main = "Diagonal Coefficient quasi",
+     cex.main = 2,  
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
-     xlim = c(0.5,1))
+     xlim = c(0,1))
 abline(v = diagonal_quasi$statistic, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(diagonal_quasi$statistic, 3),"\n SES: ",round(diagonal_quasi$oecosimu$z,3) ),
-       col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(diagonal_quasi$statistic, 3),"\n SES: ",round(diagonal_ses_quasi,3) ),
+       col = "red", lwd = 2,cex    = 1.5)
 
 
 par(mfrow = c(1,1))
@@ -654,7 +686,6 @@ save.image(here::here("Results/05gradient_diagonal_decay.RData"))
 # "compressibility": if the network is nested, a single principal axis
 # (PC1) explains most variation, so the eigenvalue/scree plot drops fast.
 # In a gradient, species contribute more independently, so the drop is slow.
-
 
 #first we define some functions
 p_comp <- function (x){
@@ -695,7 +726,7 @@ pc <- log(s) ~k
 model <- lm(pc)
 
 # Observed slope of log(scree values) vs index
-Scree_slope_obs <- coef(model)[2]
+scree_slope_obs <- coef(model)[2]
 
 
 ### Plotting the Principal Components and the Linear Regression Model
@@ -713,7 +744,9 @@ plot(pc,
      )
 
 abline(model, col = "red", lwd = 2)
-
+legend("topright", 
+       legend = paste("Slope =", round(scree_slope_obs, 3))
+       , col = "red", lwd = 2)
 
 plot(s~seq_along(s),
      main = paste("Scree Slope"),
@@ -736,10 +769,6 @@ k  <- seq_along(ns)
 pc <- log(ns) ~k
 model <- lm(pc)
 
-# Observed slope of log(scree values) vs index
-Scree_slope_obs <- coef(model)[2]
-
-
 png(filename = "Figures/scree_slope_plot2.png", res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 plot(pc,
@@ -752,7 +781,9 @@ plot(pc,
 )
 
 abline(model, col = "red", lwd = 2)
-
+legend("topright", 
+       legend = paste("Slope =", round(coef(model)[2], 3))
+       , col = "red", lwd = 2)
 
 plot(ns~k,
      main = paste("Scree Slope"),
@@ -769,265 +800,78 @@ invisible(capture.output(dev.off()))
 
 
 
-message("Processing r2dtable null models for PA, please wait: ")
+message("Processing r2dtable null models, please wait: ")
 scree_r2d  <- oecosimu (comm =nulls_r2d,
                            nestfun = cut_slope,
                            parallel = oeco_parallel)
+message("Finished r2dtable null models.")
 
+message("Processing vaznull null models, please wait: ")
 scree_vaz  <- oecosimu (comm =nulls_vaz,
                         nestfun = cut_slope,
                         parallel = oeco_parallel)
+message("Finished vaznull null models.")
 
+message("Processing quasiswap_count null models, please wait: ")
 scree_quasi  <- oecosimu (comm =nulls_quasi,
                         nestfun = cut_slope,
                         parallel = oeco_parallel)
-message("Finished r2dtable null models.")
+message("Finished quasiswap_count null models.")
+
+#Saving values for protocol
+obs_slope <- scree_r2d$statistic
+scree_ses_r2d <- scree_r2d$oecosimu$z
+scree_ses_vaz <- scree_vaz$oecosimu$z
+scree_ses_quasi <- scree_quasi$oecosimu$z
 
 
 
-png(filename = "Figures/scree_null.png", res=300, height=3000, width=9000)
+png(filename = "Figures/scree_null.png", res=300, height= 3000, width= 9000)
 par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
 
 hist(scree_r2d$oecosimu$simulated,
-     main = "Diagonal Coefficient r2d",
+     main = "Scree slope r2d",
+     cex.main = 2,  
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
      xlim =  range(c(scree_r2d$oecosimu$simulated, 
-                     scree_r2d$statistic)))
-abline(v = scree_r2d$statistic, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(scree_r2d$statistic, 3),"\n SES: ",round(scree_r2d$oecosimu$z,3) ),
-       col = "red", lwd = 2)
+                     obs_slope)))
+abline(v = obs_slope, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_slope, 3),"\n SES: ",round(scree_ses_r2d,3) ),
+       col = "red", lwd = 2,cex    = 1.5)
 
 hist(scree_vaz$oecosimu$simulated,
-     main = "Diagonal Coefficient vaz",
+     main = "Scree slope vaz",
+     cex.main = 2,  
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
      xlim = range(c(scree_vaz$oecosimu$simulated, 
-                    scree_vaz$statistic)))
-abline(v = scree_vaz$statistic, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(scree_vaz$statistic, 3),"\n SES: ",round(scree_vaz$oecosimu$z,3) ),
-       col = "red", lwd = 2)
+                    obs_slope)))
+abline(v = obs_slope, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_slope, 3),"\n SES: ",round(scree_ses_vaz,3) ),
+       col = "red", lwd = 2,cex    = 1.5)
 
 
 hist(scree_quasi$oecosimu$simulated,
-     main = "Diagonal Coefficient quasi",
+     main = "Scree slope quasi",
+     cex.main = 2,  
      xlab = "Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
      xlim = range(c(scree_quasi$oecosimu$simulated, 
-                    scree_quasi$statistic)))
-abline(v = scree_quasi$statistic, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(scree_quasi$statistic, 3),"\n SES: ",round(scree_quasi$oecosimu$z,3) ),
-       col = "red", lwd = 2)
+                    obs_slope)))
+abline(v = obs_slope, col = "red", lwd = 2)
+legend("topright", legend = paste("Observed =", round(obs_slope, 3),"\n SES: ",round(scree_ses_quasi,3) ),
+       col = "red", lwd = 2,cex    = 1.5)
 
 
 par(mfrow = c(1,1))
 dev.off()
 
-#Horn's Parallel Analysis
-# In Horn's 1965 article "A rationale and test for the number of factors in factor analysis"
-# the author creates a new way to cut off principal components, using the following method
-#First we create N randomizations of the original matrix
-#(In this case we are using r2dtable null models)
-#Then we extract the Principal components of each randomizations
-#After that we find the 95% cutoff point for each principal component
-#Then we remove the components using these cutoff points
 
+## Partial image ####
 
-
-# 
-# ### Null models
-# 
-# 
-# 
-# null_scree_slope <- rep(NA_real_, length(nulls))
-# fail_count <- 0
-# for (b in seq_along(nulls)) {
-#   Xn <- nulls[[b]]
-#   sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = TRUE), nu = 0, nv = 0)
-#   if (is.null(sv_null)) {
-#     sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = FALSE), nu = 0, nv = 0)
-#   }
-#   if (is.null(sv_null)) {
-#     null_scree_slope[b] <- NA_real_
-#     fail_count <- fail_count + 1
-#   } else {
-#     sn <- sv_null$d
-#     if (all(is.finite(sn)) && all(sn > 0)) {
-#       null_scree_slope[b] <- coef(lm(log(sn) ~ k))[2]
-#     } else {
-#       null_scree_slope[b] <- NA_real_
-#       fail_count <- fail_count + 1
-#     }
-#   }
-# }
-# message(sprintf("%d null scree iterations failed SVD and were set to NA.", fail_count))
-# # When computing p-values later, use na.rm = TRUE or explicitly handle NAs.
-# 
-# ## Distribution plots ####
-# 
-# png(filename = "Figures/scree_slope.png", res=300, height=3000, width=4000)
-# par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
-# 
-# hist(null_scree_slope,
-#      main = "Scree slope (compressibility) All data",
-#      xlab = "Slope",
-#      ylab = "Frequency",
-#      col = "lightgray", border = "white",
-#      xlim =c(-5,0)) #error need finite xlim values range(c(null_scree_slope, Scree_slope_obs))) 
-# abline(v = Scree_slope_obs, col = "red", lwd = 2)
-# legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
-#        col = "red", lwd = 2)
-# 
-# par(mfrow = c(1,1))
-# 
-# invisible(capture.output(dev.off()))
-# 
-# ## P-values ####
-# 
-# Scree_slope_p_lower <- mean(null_scree_slope <= Scree_slope_obs)
-# Scree_slope_p_upper <- mean(null_scree_slope >= Scree_slope_obs)
-# 
-# cat("Scree slope:\n")
-# cat("  Observed slope =", Scree_slope_obs, "\n")
-# cat("  P(lower) =", Scree_slope_p_lower, "  P(upper) =", Scree_slope_p_upper, "\n")
-# 
-# ## Partial image ####
-# 
-# save.image(here::here("Results/06gradient_scree.RData"))
+save.image(here::here("Results/06gradient_scree.RData"))
 #load(here::here("Results/06gradient_scree.RData"))
-
-### Second Approach: Cut the Tail
-
-#For this approach we removed all principal components with singular values bellow the 95% margin
-#when comparing with all singular values found on null models.
-
-##Not yet implemented correctly 
-
-## Commented for now
-
-# Xs <- scale(data, center = TRUE, scale = TRUE)
-# s  <- svd(Xs, nu = 0, nv = 0)$d
-# 
-# ### Null models
-# length(s)
-# null_scree_values<- matrix(NA_real_, permutations,length(s))
-# 
-# 
-# fail_count <- 0
-# for (b in seq_along(nulls)) {
-#   # if you are using precomputed nulls: 
-#   #Xn <- nulls[[b]]
-#   # Here you used simple row-shuffle null in your script:
-#   Xn <- t(apply(data, 1, sample))
-#   sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = TRUE), nu = 0, nv = 0)
-#   if (is.null(sv_null)) {
-#     sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = FALSE), nu = 0, nv = 0)
-#   }
-#   if (is.null(sv_null)) {
-#     null_scree_slope[b] <- NA_real_
-#     fail_count <- fail_count + 1
-#   } else {
-#     sn <- sv_null$d
-#     null_scree_values[b, ] <- sn  
-#   }
-# }
-# message(sprintf("%d null scree iterations failed SVD and were set to NA.", fail_count))
-# # When computing p-values later, use na.rm = TRUE or explicitly handle NAs.
-# ### Plotting the Principal Components and the Linear Regression Model
-# #q <- quantile(unlist(null_scree_values), probs = c(0.05, 0.95), na.rm = TRUE)
-# upper <- apply(null_scree_values, 2,mean, na.rm = TRUE)
-# upper
-# 
-# s <- s[s>= q[1]]
-# s
-# k <-seq_along(s)
-# 
-# pc <- log(s) ~k
-# model <- lm(pc)
-# 
-# # Observed slope of log(scree values) vs index
-# Scree_slope_obs <- coef(model)[2]
-# 
-# png(filename = "Figures/scree_slope_plot2.png", res= 300, height= 3000, width= 5000)
-# par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
-# 
-# plot(pc, 
-#      main = paste("Scree Slope Linear Model (Kaiser criterion)"),
-#      xlab = "Principal Component",
-#      ylab = "Log of Singular Values",
-#      pch = 19,
-#      col = "black",
-#      cex = 0.5
-#      )
-# 
-# abline(model, col = "red", lwd = 2)
-# 
-# 
-# plot(s~k,  
-#      main = paste("Scree Slope (Kaiser criterion)"),
-#      xlab = "Principal Component",
-#      ylab = "Singular Values",
-#      pch = 19,
-#      col = "black",
-#      cex = 0.5
-#      )
-# 
-# par(mfrow = c(1,1))
-# 
-# invisible(capture.output(dev.off()))
-# 
-# 
-# null_scree_slope <- rep(NA_real_, length(nulls))
-# fail_count <- 0
-# for (b in seq_along(nulls)) {
-#   # if you are using precomputed nulls: 
-#   Xn <- nulls[[b]]
-#   # Here you used simple row-shuffle null in your script:
-#   #Xn <- t(apply(data, 1, sample))
-#   sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = TRUE), nu = 0, nv = 0)
-#   if (is.null(sv_null)) {
-#     sv_null <- safe_svd(safe_scale(Xn, center = TRUE, scale = FALSE), nu = 0, nv = 0)
-#   }
-#   if (is.null(sv_null)) {
-#     null_scree_slope[b] <- NA_real_
-#     fail_count <- fail_count + 1
-#   } else {
-#     sn <- sv_null$d
-#     sn <-sn[sn>= q[[1]]]
-#     k<- seq_along(sn)
-#     if (all(is.finite(sn)) && all(sn > 0)) {
-#       null_scree_slope[b] <- coef(lm(log(sn) ~ k))[2]
-#     } else {
-#       null_scree_slope[b] <- NA_real_
-#       fail_count <- fail_count + 1
-#     }
-#   }
-# }
-# 
-# 
-# ## Distribution plots ####
-# 
-# png(filename = "Figures/scree_slope2.png", res=300, height=3000, width=4000)
-# par(mfrow = c(1,1), mar = c(5, 5, 4, 2))
-# 
-# hist(null_scree_slope,
-#      main = "Scree slope (compressibility) Kaiser criterion",
-#      xlab = "Slope",
-#      ylab = "Frequency",
-#      col = "lightgray", border = "white",
-#      xlim = range(c(null_scree_slope, Scree_slope_obs)))
-# abline(v = Scree_slope_obs, col = "red", lwd = 2)
-# legend("topright", legend = paste("Observed =", round(Scree_slope_obs, 3)),
-#        col = "red", lwd = 2)
-# 
-# par(mfrow = c(1,1))
-# 
-# invisible(capture.output(dev.off()))
-# 
-# 
-# save.image(here::here("Results/07gradient_scree2.RData"))
-# #load(here::here("Results/07gradient_scree2.RData"))
-# 

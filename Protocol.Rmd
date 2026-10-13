@@ -6,6 +6,11 @@ editor_options:
   markdown: 
     wrap: 90
 ---
+<style>
+.main-container {
+  max-width: 1200px;
+}
+</style>
 
 ```{r setup, include=FALSE}
 # Rendering only reads the artifacts exported by protocol.R.
@@ -30,7 +35,7 @@ figure_files <- c(
   "matrix.png", "network.png", 
   "cscore_low.png", "cscore_high.png",
   "diagonal_coefficient.png", "diagonal_coefficient_null.png", 
-  "scree_slope.png", "scree_slope_plot1.png" 
+  "scree_null.png", "scree_slope_plot1.png" ,"scree_slope_plot2.png" 
 )
 required_files <- c(
   file.path("Results", result_files), file.path("Figures", figure_files)
@@ -170,14 +175,22 @@ generate very similar matrices.
 
 ```{r saved-null-models}
 null_results <- read_results(
-  "03null_models.RData", c("permutations", "model_size", "total_time","null_method")
+  "03null_models.RData", c("permutations", "model_size_r2d",
+                           "model_size_vaz","model_size_quasi",
+                           "total_time")
 )
 knitr::kable(data.frame(
   `Saved quantity` = c("Permutations", "Null-model object size",
-                       "Null-model generation time","Method to generate models"),
-  Value = c(as.character(null_results$permutations),
-            format(null_results$model_size, units = "auto"),
-            format(null_results$total_time), null_results$null_method),
+                       "Null-model generation time"),
+  r2dtable = c(as.character(null_results$permutations),
+            format(null_results$model_size_r2d, units = "auto"),
+            format(null_results$total_time)),
+  vaznull = c(as.character(null_results$permutations),
+            format(null_results$model_size_vaz, units = "auto"),
+            format(null_results$total_time)),
+  quasiwap_count = c(as.character(null_results$permutations),
+            format(null_results$model_size_quasi, units = "auto"),
+            format(null_results$total_time)),
   check.names = FALSE
 ), row.names = FALSE)
 ```
@@ -245,23 +258,24 @@ Normal C-score
 ```{r saved-cscore}
 cscore_results <- read_results(
   "04gradient_topology.RData",
-  c( "obs_low", "obs_high", "Grad_mean_low", "Grad_mean_high",
-    "Grad_p_low_upper", "Grad_p_low_lower",
-    "Grad_p_high_upper", "Grad_p_high_lower")
+  c( "obs_low", "obs_high",  "cscore_ses_r2d",
+     "cscore_ses_vaz", "cscore_ses_quasi")
 )
 knitr::kable(data.frame(
   `Trophic level` = c("Lower (rows)", "Higher (columns)"),
   `Observed C-score` = c(cscore_results$obs_low, cscore_results$obs_high),
-  `Mean null C-score` = c(cscore_results$Grad_mean_low,
-                         cscore_results$Grad_mean_high),
-  `Upper-tail p-value` = c(cscore_results$Grad_p_low_upper,
-                          cscore_results$Grad_p_high_upper),
-  `Lower-tail p-value` = c(cscore_results$Grad_p_low_lower,
-                          cscore_results$Grad_p_high_lower),
+  `SES C-score r2dtable `= c(cscore_results$cscore_ses_r2d$low,
+                         cscore_results$cscore_ses_r2d$high),
+  `SES C-score vaznull` = c(cscore_results$cscore_ses_vaz$low,
+                         cscore_results$cscore_ses_vaz$high),
+  `SES C-score quasiswap_count` = c(cscore_results$cscore_ses_quasi$low,
+                         cscore_results$cscore_ses_quasid$high),
   check.names = FALSE
-), digits = 6, row.names = FALSE)
+), digits = 6, row.names =FALSE)
 
-show_saved_figure("cscore.png")
+show_saved_figure("cscore_low.png")
+
+show_saved_figure("cscore_high.png")
 ```
 
 ### Save the image (or load)
@@ -292,15 +306,21 @@ show_saved_figure("diagonal_coefficient.png")
 ```{r saved-diagonal-decay}
 diagonal_results <- read_results(
   "05gradient_diagonal_decay.RData",
-  c("area_obs", "gini_obs")
+  c("area_obs", "gini_obs", "diagonal_ses_r2d",
+"diagonal_ses_vaz","diagonal_ses_quasi")
 )
 
 knitr::kable(data.frame(
   Statistic = c("Total Area", "Diagonal Coefficient"),
-  Observed = c(diagonal_results$area_obs,
-               diagonal_results$gini_obs)
+  `Observed values ` = c(round(diagonal_results$area_obs, 4),
+               round(diagonal_results$gini_obs,4)),
+  `SES r2dtable` = c("---",round(diagonal_results$diagonal_ses_r2d,4)),
+  `SES vaznull` = c("---",round(diagonal_results$diagonal_ses_vaz,4)),
+  `SES quasiswap_count` = c("---",round(diagonal_results$diagonal_ses_quasi,4))
   
-), digits = 6, row.names = TRUE)
+  
+  
+), digits = 6, row.names = FALSE)
 show_saved_figure("diagonal_coefficient_null.png")
 ```
 
@@ -328,40 +348,48 @@ excludes the tail.
 ```{r saved-scree}
 scree_results <- read_results(
   "06gradient_scree.RData",
-  c("s", "k", "Scree_slope_obs", "Scree_slope_p_lower",
-    "Scree_slope_p_upper", "fail_count")
+  c("s", "k", "scree_slope_obs","obs_slope", "scree_ses_r2d", 
+"scree_ses_vaz","scree_ses_quasi" )
 )
-#knitr::kable(data.frame(
-#  `Observed scree slope` = scree_results$Scree_slope_obs,
-#  check.names = FALSE
-#), digits = 6, row.names = FALSE)
+
 ```
 
 ### Plotting the Principal Components and the Linear Regression Model
 
 ```{r scree-components-and-figure}
-#knitr::kable(data.frame(
-#  `Principal component` = scree_results$k,
-#  `Saved singular value` = format(scree_results$s, digits = 7,
-#                                 scientific = TRUE, trim = TRUE),
-#  check.names = FALSE
-#), digits = 6, row.names = FALSE)
+knitr::kable(data.frame(
+ `Observed scree slope` = scree_results$scree_slope_obs,
+ check.names = FALSE
+), digits = 6, row.names = FALSE)
 
 show_saved_figure("scree_slope_plot1.png")
 ```
 
+
+### Second Approach: Cutting after reaching 95% of variance
+
+### Plotting the Principal Components and the Linear Regression Model
+
+```{r scree-components-and-figure-variance}
+knitr::kable(data.frame(
+ `Observed scree slope` = scree_results$obs_slope,
+ check.names = FALSE
+), digits = 6, row.names = FALSE)
+
+show_saved_figure("scree_slope_plot2.png")
+```
 ### Null models
 
 ```{r saved-scree-null-comparison}
 # Preserve saved NA values; do not recalculate p-values or omit failed iterations.
 knitr::kable(data.frame(
-  `Lower-tail p-value` = scree_results$Scree_slope_p_lower,
-  `Upper-tail p-value` = scree_results$Scree_slope_p_upper,
-  `Failed null iterations` = scree_results$fail_count,
+  `SES r2dtable` = scree_results$scree_ses_r2d,
+  `SES vaznull` = scree_results$scree_ses_vaz,
+  `SES quasiswap_count` = scree_results$scree_ses_quasi,
   check.names = FALSE
 ), digits = 6, row.names = FALSE)
 
-show_saved_figure("scree_slope.png")
+show_saved_figure("scree_null.png")
 ```
 
 ### Save the image (or load)
