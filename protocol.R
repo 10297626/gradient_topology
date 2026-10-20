@@ -65,13 +65,13 @@ save.image(here::here("Results/01setting_the_stage.RData"))
 # the plant species
 
 #Expected gradient
-data <- as.matrix(read.csv2(here::here("Data", "fonseca.csv"), row.names = 1 ))
+#data <- as.matrix(read.csv2(here::here("Data", "fonseca.csv"), row.names = 1 ))
 
 #Expected nested
 #data <- as.matrix(read.csv2(here::here("Data", "bezerra.csv"), row.names = 1 ))
 
 #Modular
-#data <- as.matrix(read.csv2(here::here("Data", "queiroz.csv"), row.names = 1 ))
+data <- as.matrix(read.csv2(here::here("Data", "queiroz.csv"), row.names = 1 ))
 
 
 #Convert the network from matrix into igraph format
@@ -191,7 +191,7 @@ save.image(here::here("Results/02the_network.RData"))
 # the number of permutations to be used. Start small.
 
 #Set the number of permutations to be used in all null model analyses.
-permutations <- 1000
+permutations <- 10000
 
 #Number of parallel processes. To read more about it check vegan's oecosimu 
 #function documentation
@@ -430,7 +430,7 @@ hist(cscore_vaz$oecosimu$simulated[1, ],
 abline(v = obs_high, col = "red", lwd = 2)
 legend("topright", 
        legend = paste("Observed =", round(obs_high, 3),
-                      "\n SES: ",round(cscore_ses_r2d$high,3) 
+                      "\n SES: ",round(cscore_ses_vaz$high,3) 
        ), col = "red", lwd = 2,cex    = 1.5)
 
 hist(cscore_quasi$oecosimu$simulated[1, ],
@@ -445,7 +445,7 @@ hist(cscore_quasi$oecosimu$simulated[1, ],
 abline(v = obs_high, col = "red", lwd = 2)
 legend("topright", 
        legend = paste("Observed =", round(obs_high, 3),
-                      "\n SES: ",round(cscore_ses_r2d$high,3) 
+                      "\n SES: ",round(cscore_ses_quasi$high,3) 
        ), col = "red", lwd = 2,cex    = 1.5)
 
 par(mfrow=c(1,1))
@@ -875,3 +875,4 @@ dev.off()
 
 save.image(here::here("Results/06gradient_scree.RData"))
 #load(here::here("Results/06gradient_scree.RData"))
+

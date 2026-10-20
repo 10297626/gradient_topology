@@ -169,9 +169,11 @@ storage capacity before setting the number of permutations to be used. Start sma
 the number of permutations to be used in all null model analyses.
 
 Another part to keep in mind is the method to generate the Null models, here we are using
-the vaznull method since interaction networks with a sparse matrix will have very low sum
-totals on the column and rows, so restricting the Null models to those values will
-generate very similar matrices.
+3 methods to generate null models, so that we can compare the results. 
+
+- The first method uses Patefield's *r2dtable* algorithm to create null matrices fixing the marginal totals while allowing the matrix fill (and connectance) to vary.
+- The second method uses Vazquez's algorithm (called *vaznull*) to create null matrices where the main constraint is connectance while allowing the marginal totals to change, less so for large, dense webs than for small, sparse webs.
+- The third method uses the *quasiswap_count* algorithm implemented in the *vegan* package , which is similar to Carsten Dormann's *swap.web* function in the *bipartite* package. It first generates null matrices using with fixed marginal totals using *r2dtable* and then uses sequential steps (swaps) to increase or decrease matrix fill of those null matrices towards the original matrix fill.
 
 ```{r saved-null-models}
 null_results <- read_results(
@@ -248,13 +250,13 @@ cscore_results <- read_results(
 )
 knitr::kable(data.frame(
   `Trophic level` = c("Lower (rows)", "Higher (columns)"),
-  `Observed C-score` = c(cscore_results$obs_low_norm, cscore_results$obs_high_norm),
+  `Observed Normalized C-score` = c(cscore_results$obs_low_norm, cscore_results$obs_high_norm),
   check.names = FALSE
 ), digits = 6, row.names = FALSE)
 
 ```
 
-Normal C-score
+C-score and null models
 ```{r saved-cscore}
 cscore_results <- read_results(
   "04gradient_topology.RData",
@@ -341,9 +343,10 @@ the drop is slow.
 This method may introduce problems sparse matrices, as the final Components often approach
 values near zero. Such values can substantially influence the estimated slopes. Therefore
 we present two apporaches for slope calculation: one that includes all data and one that
-excludes the tail.
+only includes the principal components required to reach $95/%$ total variation.
 
 ### First Approach: All data
+This method shows all principal components, this changes the slope significantly.
 
 ```{r saved-scree}
 scree_results <- read_results(
@@ -366,6 +369,8 @@ show_saved_figure("scree_slope_plot1.png")
 ```
 
 
+
+
 ### Second Approach: Cutting after reaching 95% of variance
 
 ### Plotting the Principal Components and the Linear Regression Model
@@ -378,6 +383,7 @@ knitr::kable(data.frame(
 
 show_saved_figure("scree_slope_plot2.png")
 ```
+
 ### Null models
 
 ```{r saved-scree-null-comparison}
