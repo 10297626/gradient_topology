@@ -4,7 +4,7 @@
 
 #### Protocol for the assessment of gradient topology in interaction networks
 
-#### This script is part of the supplement of the monograph: Bilbao et al.,
+#### This script is part of the supplement of the monograph: Bilbau et al.,
 #### in prep.
 
 #### Ecological Synthesis Lab (SintECO): https://marcomellolab.wordpress.com
@@ -22,8 +22,8 @@ rm(list= ls())
 
 #Load or install the required packages
 #Need to check if were actually using all these packages
-packages <- c("bipartite", "here","igraph",
-              "vegan","progress")
+packages <- c("bipartite", "here",
+              "vegan")
 
 for (pkg in packages) {
   if (!require(pkg, character.only = TRUE)) {
@@ -31,11 +31,6 @@ for (pkg in packages) {
     library(pkg, character.only = TRUE)
   }
 }
-
-
-#Load UDFs
-source(here::here("Code", "safe_scale.R"))
-source(here::here("Code", "safe_svd.R"))
 
 #Check if all subfolders exist and create them if not
 for (folder in c("Data", "Figures", "Results")) {
@@ -53,26 +48,80 @@ save.image(here::here("Results/01setting_the_stage.RData"))
 
 
 # The network ##################################################################
+# In this protocol we can analyse three networks with known topologies
+# The objective is to test if the metrics are able to recover this classification
 
+
+# Gradient network #############################################################
 
 # Import the example network from Fonseca & Ganade. (1996, British Ecological 
 # Society: https://doi.org/10.2307/5880) as a matrix. The network represents
 # ant-myrmecophyte associations in a Central Amazon tropical rainforest,
 # organized  according to partner similarity.
 
-# The original matrix was altered so that the species name and genus were in the
-# same cell. This way the first row has the ants species and the first column 
-# the plant species
+# Nested network ###############################################################
 
-#Expected gradient
-#data <- as.matrix(read.csv2(here::here("Data", "fonseca.csv"), row.names = 1 ))
+# Import the example network from Bezzra et al. (2009, Journal of Animal Ecology: 
+# https://doi.org/10.1111/j.1365-2656.2009.01567.x) as a matrix. 
+# The network represents a network of Malpighiaceae oil-flowers and associated 
+# oil-collecting bees from a Brazilian steppe ("caatinga").
 
-#Expected nested
-#data <- as.matrix(read.csv2(here::here("Data", "bezerra.csv"), row.names = 1 ))
+# Compound network #############################################################
 
-#Modular
-data <- as.matrix(read.csv2(here::here("Data", "queiroz.csv"), row.names = 1 ))
+# Import the example network from Queiroz et al. (2020, Biotropica:
+# https://doi.org/10.1111/btp.12902) as a matrix. The network represents
+# interactions of nocturnal flower visitation (assumed to result in pollination)
+# between bats, hawkmoths, and plants in a Brazilian caatinga (xeric
+# environment).
 
+
+# 1. Choose your network here: "gradient", "nested", or "compound"
+network_choice <- "compound"
+
+# 2. Define your network configurations in a single lookup list
+network_configs <- list(
+  gradient = list(
+    file = "fonseca.csv",
+    top = "gradient",
+    description = "Ant-myrmecophyte associations (Fonseca & Ganade, 1996)"
+  ),
+  nested = list(
+    file = "bezerra.csv",
+    top = "nested",
+    description = "Malpighiaceae oil-flowers and bees (Bezerra et al., 2009)"
+  ),
+  compound = list(
+    file = "queiroz.csv",
+    top = "compound",
+    description = "Nocturnal flower visitation (Queiroz et al., 2020)"
+  )
+)
+
+# 3. Validate the choice and load dynamically
+if (!network_choice %in% names(network_configs)) {
+  stop("Invalid network choice. Please choose from: ",
+       paste(names(network_configs), collapse = ", "))
+}
+
+cfg <- network_configs[[network_choice]]
+
+# Load data and topology
+data <- as.matrix(read.csv2(here::here("Data", cfg$file), row.names = 1))
+exp_top <- cfg$top
+
+message("Loaded network: ", cfg$description)
+
+# Create the network's subfolder and ensure it exists
+output_dir <- file.path("Figures", exp_top)
+dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+
+# Define a generic file path prefix (e.g., "Figures/gradient/gradient")
+file_prefix <- file.path(output_dir, exp_top)
+
+# Capitalize network name for clean plot titles
+net_name <- paste0(toupper(substr(exp_top, 1, 1)), substr(exp_top, 2, nchar(exp_top)))
+
+message("Figure saved successfully.")
 
 #Convert the network from matrix into igraph format
 data2 <- graph_from_biadjacency_matrix(data, directed = F, weighted = TRUE) 
@@ -89,7 +138,7 @@ edge_attr(data2)
 #Sort and plot the matrix in a way that facilitates visualizing the gradient
 #topology, if the network is really structured in that way.
 
-png(filename = "Figures/matrix.png", res= 300, height= 3000, width= 7000)
+png(filename =  paste0(file_prefix,"_matrix.png"), res= 300, height= 3000, width= 7000)
 par(mfrow=c(1,2),oma = c(0, 0, 3, 0))
 
 visweb(data,
@@ -120,7 +169,13 @@ E(data2)$width = E(data2)$weight/5+1
 
 # Set vertex shapes
 # Rows = Plants (circles), Columns = Ants (squares)
+
+#############################################################
 #Important to change this labels when looking at different data
+# Since most analysis are based on the biadjacency matrix this part we left
+# Ants and plants as standard
+#############################################################
+
 shape_map <- c("Plants" = "circle", "Ants" = "square")
 V(data2)$shape <- ifelse(V(data2)$type, "circle", "square")
 
@@ -150,7 +205,7 @@ E(data2)$color <- ifelse(v1 == v2,
 #Plot the network using a force-directed algorithm, which highlights modularity
 #and centrality in the network, facilitating the visualization of different
 #archetypical topologies
-png(filename = "Figures/network.png", res= 300, height= 3000, width= 4000)
+png(filename =  paste0(file_prefix,"_network.png"), res= 300, height= 3000, width= 4000)
 par(mfrow=c(1,1),mar=c(1,1,1,5))
 
 plot(data2,
@@ -203,61 +258,10 @@ null_seed <- 123
 # Start timer
 start_time <- Sys.time()
 
-
-#vaznull
-vegan_vaz <- function (x, n, ...) 
-{
-  x <- as.matrix(bipartite::empty(x))
-  vaznull.fast <- function(x) {
-    rs.p <- rowSums(x)/sum(x)
-    cs.p <- colSums(x)/sum(x)
-    P <- P1 <- tcrossprod(rs.p, cs.p)
-    finalmat <- matrix(0, nrow(x), ncol(x))
-    n.int.finalmat <- 0
-    while (n.int.finalmat < sum(dim(x))) {
-      sel <- sample(1:length(x), 1, prob = P, replace = TRUE)
-      finalmat[sel] <- 1
-      P[outer(1 * (rowSums(finalmat) > 0), 1 * (colSums(finalmat) > 
-                                                  0)) == 1] <- 0
-      n.int.finalmat <- sum(rowSums(finalmat) > 0) + sum(colSums(finalmat) > 
-                                                           0)
-    }
-    conn.remain <- sum(x > 0) - sum(finalmat > 0)
-    if (conn.remain > 0) {
-      if (length(which(finalmat == 0)) == 1) {
-        add <- which(finalmat == 0)
-      }
-      else {
-        add <- sample(which(finalmat == 0), conn.remain, 
-                      prob = P1[finalmat == 0])
-      }
-      finalmat[add] <- 1
-    }
-    int.remain <- sum(x) - sum(finalmat)
-    if (int.remain > 0) {
-      add <- sample(which(finalmat > 0), int.remain, prob = P1[which(finalmat > 
-                                                                       0)], replace = TRUE)
-      finalmat[as.numeric(names(table(add)))] <- finalmat[as.numeric(names(table(add)))] + 
-        table(add)
-    }
-    finalmat
-  }
-  replicate(n, vaznull.fast(x))
-}
-
-cs <- commsim("vazn", fun=vegan_vaz, binary=FALSE,
-               isSeq=FALSE, mode="integer")
-
 #r2dtable null models
 message("Creating null models with r2dtable, please wait:")
 model_r2d <- vegan::nullmodel(data,"r2dtable")
 nulls_r2d <- simulate(model_r2d,nsim=permutations, seed=null_seed)
-message("null models created.")
-
-#vaznull null models
-message("Creating null models with vaznull, please wait:")
-model_vaz <- vegan::nullmodel(data,cs)
-nulls_vaz <- simulate(model_vaz,nsim=permutations, seed=null_seed)
 message("null models created.")
 
 #Quasiswap_count or swap.web
@@ -268,16 +272,15 @@ message("null models created.")
 
 # Report total object size
 model_size_r2d <- utils::object.size(nulls_r2d)
-model_size_vaz <- utils::object.size(nulls_vaz)
 model_size_quasi <- utils::object.size(nulls_quasi)
 message(sprintf("Total object size r2d: %s
-                \nTotal object size vaznull %s:
-                \nTotal object size quasi: %s", format(model_size_r2d, units = "auto"),
-                format(model_size_vaz, units = "auto" )   , format(model_size_quasi, units = "auto" )))
+                \nTotal object size quasi: %s", format(model_size_r2d, units = "auto")
+                , format(model_size_quasi, units = "auto" )))
 
 # Report total execution time
 total_time <- difftime(Sys.time(), start_time, units = "mins")
-message(sprintf("Total time to generate all %d null models: %.2f minutes.", permutations,total_time))
+message(sprintf("Total time to generate all %d null models: %.2f minutes.", 
+                permutations,total_time))
 
 save.image(here::here("Results/03null_models.RData"))
 #load(here::here("Results/03null_models.RData"))
@@ -291,10 +294,10 @@ save.image(here::here("Results/03null_models.RData"))
 obs_cscores_norm <-grouplevel(data, index = "C score")
 obs_low_norm<- obs_cscores_norm[2]
 obs_high_norm <- obs_cscores_norm[1]
+
+
 #Now not normalized C- score for comparison with null models
-
 cscore <- function(x){out<-grouplevel(x, index = "C score",normalise= FALSE)}
-
 
 ############ NULL MODELS ####################################################
 
@@ -307,12 +310,6 @@ cscore_r2d <- oecosimu (comm =nulls_r2d,
                   nestfun = cscore,
                   parallel = oeco_parallel)
 message("Finished r2dtable null models.")
-
-message("Calculating C score for vaznull null models, please wait: ")
-cscore_vaz <- oecosimu (comm =nulls_vaz,
-                        nestfun = cscore,
-                        parallel = oeco_parallel)
-message("Finished vaznull null models.")
 
 message("Calculating C score for quasiswap_count null models, please wait: ")
 cscore_quasi <- oecosimu (comm =nulls_quasi,
@@ -332,10 +329,7 @@ cscore_ses_r2d <- list(
   low  = cscore_r2d$oecosimu$z[["C.score.LL"]],
   high = cscore_r2d$oecosimu$z[["C.score.HL"]]
 )
-cscore_ses_vaz <- list(
-  low  = cscore_vaz$oecosimu$z[["C.score.LL"]],
-  high = cscore_vaz$oecosimu$z[["C.score.HL"]]
-)
+
 cscore_ses_quasi <- list(
   low  = cscore_quasi$oecosimu$z[["C.score.LL"]],
   high = cscore_quasi$oecosimu$z[["C.score.HL"]]
@@ -347,8 +341,8 @@ cscore_ses_quasi <- list(
 #Plot the observed value against the distribution of randomized values
 
 ##### LOW LEVEL C SCORE ######################################################
-png(filename = "Figures/cscore_low.png", res= 300, height= 3000, width= 9000)
-par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
+png(filename = paste0(file_prefix, "_cscore_low.png"), res= 300, height= 3000, width= 6000)
+par(mfrow = c(1,2), mar = c(5, 5, 4, 2))
 
 hist(cscore_r2d$oecosimu$simulated[2, ],
      main = "C-score: Lower Trophic Level (Rows) r2dtable",
@@ -364,21 +358,6 @@ legend("topright",
        legend = paste("Observed =", round(obs_low, 3),
                       "\n SES: ",round(cscore_ses_r2d$low,3) 
                       ), col = "red", lwd = 2,cex    = 1.5)
-
-hist(cscore_vaz$oecosimu$simulated[2, ],
-     main = "C-score: Lower Trophic Level (Rows) vaznull",
-     cex.main = 2,  
-     xlab = "C-score",
-     ylab = "Frequency",
-     col = "lightgray",
-     border = "white",
-     xlim = range(c(cscore_vaz$oecosimu$simulated[2, ], 
-                    obs_low)))
-abline(v = obs_low, col = "red", lwd = 2)
-legend("topright", 
-       legend = paste("Observed =", round(obs_low, 3),
-                      "\n SES: ",round(cscore_ses_vaz$low,3) 
-       ), col = "red", lwd = 2,cex    = 1.5)
 
 hist(cscore_quasi$oecosimu$simulated[2, ],
      main = "C-score: Lower Trophic Level (Rows) quasiswap_count",
@@ -400,8 +379,8 @@ dev.off()
 
 
 ##### HIGH LEVEL C SCORE #####################################################
-png(filename = "Figures/cscore_high.png", res= 300, height= 3000, width= 9000)
-par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
+png(filename =  paste0(file_prefix,"_cscore_high.png"), res= 300, height= 3000, width= 6000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
 hist(cscore_r2d$oecosimu$simulated[1, ],
      main = "C-score: Higher Trophic Level (Rows) r2dtable",
@@ -416,21 +395,6 @@ abline(v =obs_high, col = "red", lwd = 2)
 legend("topright", 
        legend = paste("Observed =", round(obs_high, 3),
                       "\n SES: ",round(cscore_ses_r2d$high,3) 
-       ), col = "red", lwd = 2,cex    = 1.5)
-
-hist(cscore_vaz$oecosimu$simulated[1, ],
-     main = "C-score: Higher Trophic Level (Rows) vaznull",
-     cex.main = 2,  
-     xlab = "C-score",
-     ylab = "Frequency",
-     col = "lightgray",
-     border = "white",
-     xlim = range(c(cscore_vaz$oecosimu$simulated[1, ], 
-                    obs_high)))
-abline(v = obs_high, col = "red", lwd = 2)
-legend("topright", 
-       legend = paste("Observed =", round(obs_high, 3),
-                      "\n SES: ",round(cscore_ses_vaz$high,3) 
        ), col = "red", lwd = 2,cex    = 1.5)
 
 hist(cscore_quasi$oecosimu$simulated[1, ],
@@ -460,37 +424,17 @@ save.image(here::here("Results/04gradient_topology.RData"))
 ##############################################################################
 
 
-# Gradient topology (weighted: Diagonal Decay) #############################
-
-## Observed network ####
+# Gradient topology (weighted: Diagonal Distance Coefficient (CDD)) ###########
 
 # The idea here is to test whether interaction weights concentrate near the
 # diagonal of the interaction matrix (after ordering), and decay as we move
 # away from it. This captures the essence of a gradient topology, in which
 # species are ordered along a single axis and interactions weaken with distance.
 
-#defining function for oecosimu
-areafun <- function(data){
-  #Distance from diagonal
-  nr <- nrow(data); nc <- ncol(data)
-  D <-  abs((row(data) - 1) / (nr - 1) - (col(data) - 1) / (nc - 1))
-  #Ordering using CCA to highlight diagonal
-  ca <- cca(data)
-  Xo <- data[order(scores(ca, display = "sites", choices = 1),
-                   decreasing = TRUE), order(scores(ca, display = "species",
-                                                    choices = 1), decreasing = TRUE)]
-  #plotting values over distance
-  w <- as.vector(Xo)
-  dist_diag <- as.vector(D)
-  #area beneath the line of interaction values over distance
-  area_obs <- 1 - sum(w* dist_diag) / sum(w)
-  gini_obs <- (area_obs -0.5)/0.5
-  return(gini_obs)
-}
 
-
-#Plotting the diagonal area 
-
+##############################################################################
+# Plotting the diagonal area 
+# This plot is mostly to help see what is the metric calculating 
 # Build distance from diagonal for each cell
 nr <- nrow(data); nc <- ncol(data)
 
@@ -526,7 +470,7 @@ gini_obs <- (area_obs -0.5)/0.5
 
 #plot the cumulative values over the distance from diagonal, with Areas
 
-png(filename = "Figures/diagonal_coefficient.png", res= 300, height= 3500, width= 3500)
+png(filename =  paste0(file_prefix,"_CDD.png"), res= 300, height= 3500, width= 3500)
 par(mfrow=c(1,1))
 plot( dist_ord,cum_w, type="l", lwd=2,pch=20,axes = FALSE,
       col=rgb(0.2,0.1,0.5,0.9),
@@ -578,7 +522,7 @@ text(x = 0.1,
 text(x = 0.7,
      y = 0.1,
      labels = paste("Distance when total interactions are at 95% =", round(dist_95, 4),"\n",
-       "Diagonal coefficient (Percentage)=", round(gini_obs*100, 2), "%\n",
+       "CDD =", round(gini_obs, 2), "%\n",
        "Total area (Percentage)=", round(area_obs*100,2)
      ), 
      col = "red",
@@ -587,7 +531,27 @@ text(x = 0.7,
 par(mfrow=c(1,1))
 dev.off()
 
+
 ############ NULL MODELS ####################################################
+
+#defining function for oecosimu
+areafun <- function(data){
+  #Distance from diagonal
+  nr <- nrow(data); nc <- ncol(data)
+  D <-  abs((row(data) - 1) / (nr - 1) - (col(data) - 1) / (nc - 1))
+  #Ordering using CCA to highlight diagonal
+  ca <- cca(data)
+  Xo <- data[order(scores(ca, display = "sites", choices = 1),
+                   decreasing = TRUE), order(scores(ca, display = "species",
+                                                    choices = 1), decreasing = TRUE)]
+  #plotting values over distance
+  w <- as.vector(Xo)
+  dist_diag <- as.vector(D)
+  #area beneath the line of interaction values over distance
+  area_obs <- 1 - sum(w* dist_diag) / sum(w)
+  gini_obs <- (area_obs -0.5)/0.5
+  return(gini_obs)
+}
 
 # Start timer
 start_time <- Sys.time()
@@ -598,12 +562,6 @@ diagonal_r2d  <- oecosimu (comm =nulls_r2d,
                         nestfun = areafun,
                         parallel = oeco_parallel)
 message("Finished r2dtable null models.")
-
-message("Calculating diagonal area for vaznull null models, please wait: ")
-diagonal_vaz <- oecosimu (comm =nulls_vaz,
-                        nestfun = areafun,
-                        parallel = oeco_parallel)
-message("Finished vaznull null models.")
 
 message("Calculating diagonal area for quasiswap_count null models, please wait: ")
 diagonal_quasi <- oecosimu (comm =nulls_quasi,
@@ -618,7 +576,6 @@ message(sprintf("Total time to extract all diagonal areas: %.2f minutes.", total
 
 #Saving values for protocol
 diagonal_ses_r2d <- diagonal_r2d$oecosimu$z
-diagonal_ses_vaz <- diagonal_vaz$oecosimu$z
 diagonal_ses_quasi <- diagonal_quasi$oecosimu$z
 
 
@@ -626,8 +583,8 @@ diagonal_ses_quasi <- diagonal_quasi$oecosimu$z
 ## Distribution plots ####
 #Plot the observed value against the distribution of randomized values
 
-png(filename = "Figures/diagonal_coefficient_null.png", res=300,height= 3000, width= 9000)
-par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
+png(filename = paste0(file_prefix, "_CDD_null.png"), res=300,height= 3000, width= 6000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
 hist(diagonal_r2d$oecosimu$simulated,
      main = "Diagonal Coefficient r2d",
@@ -639,18 +596,6 @@ hist(diagonal_r2d$oecosimu$simulated,
 abline(v = diagonal_r2d$statistic, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(diagonal_r2d$statistic, 3),"\n SES: ",round(diagonal_ses_r2d,3) ),
        col = "red", lwd = 2,cex    = 1.5)
-
-hist(diagonal_vaz$oecosimu$simulated,
-     main = "Diagonal Coefficient vaz",
-     cex.main = 2,  
-     xlab = "Slope",
-     ylab = "Frequency",
-     col = "lightgray", border = "white",
-     xlim = c(0,1))
-abline(v = diagonal_vaz$statistic, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(diagonal_vaz$statistic, 3),"\n SES: ",round(diagonal_ses_vaz,3) ),
-       col = "red", lwd = 2,cex    = 1.5)
-
 
 hist(diagonal_quasi$oecosimu$simulated,
      main = "Diagonal Coefficient quasi",
@@ -675,12 +620,6 @@ save.image(here::here("Results/05gradient_diagonal_decay.RData"))
 
 
 # Gradient topology (weighted: Scree slope) ####################################
-
-## Observed network ####
-
-
-## First Approach: All data
-
 
 # Another way to capture gradient vs nested structure is through
 # "compressibility": if the network is nested, a single principal axis
@@ -717,6 +656,11 @@ cut_slope <-function(x){
   return(slope(s))
 }
 
+
+
+## First Approach: All data ###################################################
+# This part is mostly to see why it is needed to cut the tail of eigenvalues
+
 s  <- p_comp(data)
 k  <- seq_along(s)
 
@@ -731,7 +675,7 @@ scree_slope_obs <- coef(model)[2]
 
 ### Plotting the Principal Components and the Linear Regression Model
 
-png(filename = "Figures/scree_slope_plot1.png", res= 300, height= 3000, width= 5000)
+png(filename = paste0(file_prefix, "_scree_all.png"), res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
 plot(pc,
@@ -761,6 +705,11 @@ par(mfrow = c(1,1))
 
 invisible(capture.output(dev.off()))
 
+
+## Second Approach: Variance cut ###################################################
+# For this approach we cut all retain only the eigenvalues that are necessary
+# to explain 95% of variance
+
  
 ns <- variance_cut(s)
 k  <- seq_along(ns)
@@ -769,7 +718,7 @@ k  <- seq_along(ns)
 pc <- log(ns) ~k
 model <- lm(pc)
 
-png(filename = "Figures/scree_slope_plot2.png", res= 300, height= 3000, width= 5000)
+png(filename =  paste0(file_prefix,"_scree_cut.png"), res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 plot(pc,
      main = paste("Scree Slope Linear Model"),
@@ -798,6 +747,10 @@ par(mfrow = c(1,1))
 
 invisible(capture.output(dev.off()))
 
+############ NULL MODELS ####################################################
+# All null models are measured for the second approach only.
+# This is because the first approach would often show NA values of slopes for the
+# nested network, so it required some makeshift fixes for the graphs
 
 
 message("Processing r2dtable null models, please wait: ")
@@ -805,12 +758,6 @@ scree_r2d  <- oecosimu (comm =nulls_r2d,
                            nestfun = cut_slope,
                            parallel = oeco_parallel)
 message("Finished r2dtable null models.")
-
-message("Processing vaznull null models, please wait: ")
-scree_vaz  <- oecosimu (comm =nulls_vaz,
-                        nestfun = cut_slope,
-                        parallel = oeco_parallel)
-message("Finished vaznull null models.")
 
 message("Processing quasiswap_count null models, please wait: ")
 scree_quasi  <- oecosimu (comm =nulls_quasi,
@@ -821,13 +768,12 @@ message("Finished quasiswap_count null models.")
 #Saving values for protocol
 obs_slope <- scree_r2d$statistic
 scree_ses_r2d <- scree_r2d$oecosimu$z
-scree_ses_vaz <- scree_vaz$oecosimu$z
 scree_ses_quasi <- scree_quasi$oecosimu$z
 
 
 
-png(filename = "Figures/scree_null.png", res=300, height= 3000, width= 9000)
-par(mfrow = c(1, 3), mar = c(5, 5, 4, 2))
+png(filename = paste0(file_prefix, "_scree_null.png"), res=300, height= 3000, width= 6000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 
 hist(scree_r2d$oecosimu$simulated,
      main = "Scree slope r2d",
@@ -840,19 +786,6 @@ hist(scree_r2d$oecosimu$simulated,
 abline(v = obs_slope, col = "red", lwd = 2)
 legend("topright", legend = paste("Observed =", round(obs_slope, 3),"\n SES: ",round(scree_ses_r2d,3) ),
        col = "red", lwd = 2,cex    = 1.5)
-
-hist(scree_vaz$oecosimu$simulated,
-     main = "Scree slope vaz",
-     cex.main = 2,  
-     xlab = "Slope",
-     ylab = "Frequency",
-     col = "lightgray", border = "white",
-     xlim = range(c(scree_vaz$oecosimu$simulated, 
-                    obs_slope)))
-abline(v = obs_slope, col = "red", lwd = 2)
-legend("topright", legend = paste("Observed =", round(obs_slope, 3),"\n SES: ",round(scree_ses_vaz,3) ),
-       col = "red", lwd = 2,cex    = 1.5)
-
 
 hist(scree_quasi$oecosimu$simulated,
      main = "Scree slope quasi",
@@ -874,5 +807,7 @@ dev.off()
 ## Partial image ####
 
 save.image(here::here("Results/06gradient_scree.RData"))
+
+message("Finised protocol. Knit Protocol.rmd ")
 #load(here::here("Results/06gradient_scree.RData"))
 

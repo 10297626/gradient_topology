@@ -31,15 +31,8 @@ result_files <- c(
   "04gradient_topology.RData", "05gradient_diagonal_decay.RData",
   "06gradient_scree.RData"
 )
-figure_files <- c(
-  "matrix.png", "network.png", 
-  "cscore_low.png", "cscore_high.png",
-  "diagonal_coefficient.png", "diagonal_coefficient_null.png", 
-  "scree_null.png", "scree_slope_plot1.png" ,"scree_slope_plot2.png" 
-)
-required_files <- c(
-  file.path("Results", result_files), file.path("Figures", figure_files)
-)
+required_files <- file.path("Results", result_files)
+
 missing_files <- required_files[
   !file.exists(file.path(report_dir, required_files))
 ]
@@ -79,25 +72,10 @@ show_checkpoint <- function(filename) {
   ), row.names = FALSE)
 }
 
-show_saved_figure <- function(filename) {
-  path <- file.path(report_dir, "Figures", filename)
-  if (file.exists(path)) {
-    knitr::include_graphics(path, dpi = NA)
-  } else {
-    cat("Saved figure unavailable: Figures/", filename,
-        ". The current protocol.R does not export this figure.\n", sep = "")
-  }
-}
+
 ```
 
 # Step 0: Setting the stage
-
-Before we get to analyse the interaction matrix first we need to do the following
-
--   Delete all previous objects
--   Load or install the required packages
--   Load UDFs (User Defined Functions)
--   Check if all subfolders exist and create them if not
 
 ```{r saved-packages}
 stage_results <- read_results("01setting_the_stage.RData", "packages")
@@ -133,7 +111,22 @@ The original matrix was altered so that the species name and genus were in the s
 This way the first row has the ants species and the first column the plant species
 
 ```{r saved-network}
-network_results <- read_results("02the_network.RData", "data")
+network_results <- read_results("02the_network.RData", c("data", "cfg", "exp_top"))
+exp_top <- network_results$exp_top
+
+show_saved_figure <- function(filename, network = exp_top) {
+  # Automatically insert the network prefix (e.g., "matrix.png" -> "gradient_matrix.png")
+  prefixed_filename <- paste0(network, "_", filename)
+  path <- file.path(report_dir, "Figures", network, prefixed_filename)
+  
+  if (file.exists(path)) {
+    knitr::include_graphics(path, dpi = NA)
+  } else {
+    cat("Saved figure unavailable: Figures/", network, "/", prefixed_filename,
+        ". The current protocol.R does not export this figure.\n", sep = "")
+  }
+}
+
 knitr::kable(data.frame(
   Rows = nrow(network_results$data),
   Columns = ncol(network_results$data)
@@ -169,16 +162,15 @@ storage capacity before setting the number of permutations to be used. Start sma
 the number of permutations to be used in all null model analyses.
 
 Another part to keep in mind is the method to generate the Null models, here we are using
-3 methods to generate null models, so that we can compare the results. 
+two methods to generate null models, so that we can compare the results. 
 
 - The first method uses Patefield's *r2dtable* algorithm to create null matrices fixing the marginal totals while allowing the matrix fill (and connectance) to vary.
-- The second method uses Vazquez's algorithm (called *vaznull*) to create null matrices where the main constraint is connectance while allowing the marginal totals to change, less so for large, dense webs than for small, sparse webs.
 - The third method uses the *quasiswap_count* algorithm implemented in the *vegan* package , which is similar to Carsten Dormann's *swap.web* function in the *bipartite* package. It first generates null matrices using with fixed marginal totals using *r2dtable* and then uses sequential steps (swaps) to increase or decrease matrix fill of those null matrices towards the original matrix fill.
 
 ```{r saved-null-models}
 null_results <- read_results(
   "03null_models.RData", c("permutations", "model_size_r2d",
-                           "model_size_vaz","model_size_quasi",
+                           "model_size_quasi",
                            "total_time")
 )
 knitr::kable(data.frame(
@@ -186,9 +178,6 @@ knitr::kable(data.frame(
                        "Null-model generation time"),
   r2dtable = c(as.character(null_results$permutations),
             format(null_results$model_size_r2d, units = "auto"),
-            format(null_results$total_time)),
-  vaznull = c(as.character(null_results$permutations),
-            format(null_results$model_size_vaz, units = "auto"),
             format(null_results$total_time)),
   quasiwap_count = c(as.character(null_results$permutations),
             format(null_results$model_size_quasi, units = "auto"),
@@ -208,7 +197,7 @@ show_checkpoint("03null_models.RData")
 Here we are using 3 metrics to analyse the interaction network:
 
 -   C-Score (Checkerboard Score)
--   Diagonal decay
+-   Diagonal Distance Coefficient (CDD)
 -   Scree Slope
 
 Each section will include an explanation and what is to be expected from a gradient
@@ -261,15 +250,13 @@ C-score and null models
 cscore_results <- read_results(
   "04gradient_topology.RData",
   c( "obs_low", "obs_high",  "cscore_ses_r2d",
-     "cscore_ses_vaz", "cscore_ses_quasi")
+      "cscore_ses_quasi")
 )
 knitr::kable(data.frame(
   `Trophic level` = c("Lower (rows)", "Higher (columns)"),
   `Observed C-score` = c(cscore_results$obs_low, cscore_results$obs_high),
   `SES C-score r2dtable `= c(cscore_results$cscore_ses_r2d$low,
                          cscore_results$cscore_ses_r2d$high),
-  `SES C-score vaznull` = c(cscore_results$cscore_ses_vaz$low,
-                         cscore_results$cscore_ses_vaz$high),
   `SES C-score quasiswap_count` = c(cscore_results$cscore_ses_quasi$low,
                          cscore_results$cscore_ses_quasid$high),
   check.names = FALSE
@@ -286,7 +273,7 @@ show_saved_figure("cscore_high.png")
 show_checkpoint("04gradient_topology.RData")
 ```
 
-## Second method: Diagonal Decay (Weighted)
+## Second method: Diagonal Distance Coefficient (CDD) (Weighted)
 
 The idea here is to test whether interaction weights concentrate near the diagonal of the
 interaction matrix (after ordering). To do this we first calculate the distance of each cell from the rectangular diagonal using the formula:
@@ -302,14 +289,14 @@ After that we plot the cumulative values of the interactions over the distance f
 2 - The total area beneath curve plotted with cumulative distribution
 3 - A Diagonal coefficient inspired by the Gini coefficient calculated by doing $\frac{A}{A+B}$ where A and B are the areas in the image.
 ```{r saved-diagonal-coefficient}
-show_saved_figure("diagonal_coefficient.png")
+show_saved_figure("CDD.png")
 ```
 
 ```{r saved-diagonal-decay}
 diagonal_results <- read_results(
   "05gradient_diagonal_decay.RData",
   c("area_obs", "gini_obs", "diagonal_ses_r2d",
-"diagonal_ses_vaz","diagonal_ses_quasi")
+"diagonal_ses_quasi")
 )
 
 knitr::kable(data.frame(
@@ -317,13 +304,12 @@ knitr::kable(data.frame(
   `Observed values ` = c(round(diagonal_results$area_obs, 4),
                round(diagonal_results$gini_obs,4)),
   `SES r2dtable` = c("---",round(diagonal_results$diagonal_ses_r2d,4)),
-  `SES vaznull` = c("---",round(diagonal_results$diagonal_ses_vaz,4)),
   `SES quasiswap_count` = c("---",round(diagonal_results$diagonal_ses_quasi,4))
   
   
   
 ), digits = 6, row.names = FALSE)
-show_saved_figure("diagonal_coefficient_null.png")
+show_saved_figure("CDD_null.png")
 ```
 
 
@@ -352,7 +338,7 @@ This method shows all principal components, this changes the slope significantly
 scree_results <- read_results(
   "06gradient_scree.RData",
   c("s", "k", "scree_slope_obs","obs_slope", "scree_ses_r2d", 
-"scree_ses_vaz","scree_ses_quasi" )
+"scree_ses_quasi" )
 )
 
 ```
@@ -365,7 +351,7 @@ knitr::kable(data.frame(
  check.names = FALSE
 ), digits = 6, row.names = FALSE)
 
-show_saved_figure("scree_slope_plot1.png")
+show_saved_figure("scree_all.png")
 ```
 
 
@@ -381,7 +367,7 @@ knitr::kable(data.frame(
  check.names = FALSE
 ), digits = 6, row.names = FALSE)
 
-show_saved_figure("scree_slope_plot2.png")
+show_saved_figure("scree_cut.png")
 ```
 
 ### Null models
@@ -390,7 +376,6 @@ show_saved_figure("scree_slope_plot2.png")
 # Preserve saved NA values; do not recalculate p-values or omit failed iterations.
 knitr::kable(data.frame(
   `SES r2dtable` = scree_results$scree_ses_r2d,
-  `SES vaznull` = scree_results$scree_ses_vaz,
   `SES quasiswap_count` = scree_results$scree_ses_quasi,
   check.names = FALSE
 ), digits = 6, row.names = FALSE)
