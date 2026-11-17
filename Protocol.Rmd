@@ -28,7 +28,7 @@ knitr::opts_knit$set(root.dir = report_dir)
 
 result_files <- c(
   "01setting_the_stage.RData", "02the_network.RData", "03null_models.RData",
-  "04gradient_topology.RData", "05gradient_diagonal_decay.RData",
+  "04gradient_cscore.RData", "05gradient_cdd.RData",
   "06gradient_scree.RData"
 )
 required_files <- file.path("Results", result_files)

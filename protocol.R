@@ -76,7 +76,7 @@ save.image(here::here("Results/01setting_the_stage.RData"))
 
 
 # 1. Choose your network here: "gradient", "nested", or "compound"
-network_choice <- "compound"
+network_choice <- "gradient"
 
 # 2. Define your network configurations in a single lookup list
 network_configs <- list(
@@ -418,7 +418,7 @@ dev.off()
 
 ## Partial image ####
 
-save.image(here::here("Results/04gradient_topology.RData"))
+save.image(here::here("Results/04gradient_cscore.RData"))
 #load(here::here("Results/04gradient_topology.RData"))
 
 ##############################################################################
@@ -615,7 +615,7 @@ dev.off()
 
 ## Partial image ####
 
-save.image(here::here("Results/05gradient_diagonal_decay.RData"))
+save.image(here::here("Results/05gradient_cdd.RData"))
 #load(here::here("Results/05gradient_diagonal_decay.RData"))
 
 
@@ -807,7 +807,6 @@ dev.off()
 ## Partial image ####
 
 save.image(here::here("Results/06gradient_scree.RData"))
-
-message("Finised protocol. Knit Protocol.rmd ")
 #load(here::here("Results/06gradient_scree.RData"))
 
+message("Finised protocol. Knit Protocol.rmd ")
