@@ -234,7 +234,7 @@ levels) than the Null models.
 Normalized C-score
 ```{r norm-cscore}
 cscore_results <- read_results(
-  "04gradient_topology.RData",
+  "04gradient_cscore.RData",
   c( "obs_low_norm", "obs_high_norm")
 )
 knitr::kable(data.frame(
@@ -248,7 +248,7 @@ knitr::kable(data.frame(
 C-score and null models
 ```{r saved-cscore}
 cscore_results <- read_results(
-  "04gradient_topology.RData",
+  "04gradient_cscore.RData",
   c( "obs_low", "obs_high",  "cscore_ses_r2d",
       "cscore_ses_quasi")
 )
@@ -270,7 +270,7 @@ show_saved_figure("cscore_high.png")
 ### Save the image (or load)
 
 ```{r cscore-checkpoint}
-show_checkpoint("04gradient_topology.RData")
+show_checkpoint("04gradient_cscore.RData")
 ```
 
 ## Second method: Diagonal Distance Coefficient (CDD) (Weighted)
@@ -294,7 +294,7 @@ show_saved_figure("CDD.png")
 
 ```{r saved-diagonal-decay}
 diagonal_results <- read_results(
-  "05gradient_diagonal_decay.RData",
+  "05gradient_cdd.RData",
   c("area_obs", "gini_obs", "diagonal_ses_r2d",
 "diagonal_ses_quasi")
 )
@@ -316,7 +316,7 @@ show_saved_figure("CDD_null.png")
 ### Save the image (or load)
 
 ```{r diagonal-checkpoint}
-show_checkpoint("05gradient_diagonal_decay.RData")
+show_checkpoint("05gradient_cdd.RData")
 ```
 
 ## Third method: Scree Slope (Weighted)

@@ -23,7 +23,7 @@ rm(list= ls())
 #Load or install the required packages
 #Need to check if were actually using all these packages
 packages <- c("bipartite", "here",
-              "vegan")
+              "vegan","igraph")
 
 for (pkg in packages) {
   if (!require(pkg, character.only = TRUE)) {
@@ -94,6 +94,11 @@ network_configs <- list(
     file = "queiroz.csv",
     top = "compound",
     description = "Nocturnal flower visitation (Queiroz et al., 2020)"
+  ),
+  unknown = list(
+    file = "filename.csv", #Insert the path to the csv2 file here
+    top = "unknown", #This is the name on the saved files and folder
+    description = "Unknown" #For reference
   )
 )
 
@@ -156,6 +161,7 @@ mtext("Ordered matrix", side = 3, outer = TRUE, at = 0.75,
 
 par(mfrow=c(1,1))
 dev.off()
+
 
 ## Plot the network ####
 
