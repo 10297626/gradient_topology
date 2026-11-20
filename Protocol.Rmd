@@ -111,7 +111,7 @@ The original matrix was altered so that the species name and genus were in the s
 This way the first row has the ants species and the first column the plant species
 
 ```{r saved-network}
-network_results <- read_results("02the_network.RData", c("data", "cfg", "exp_top"))
+network_results <- read_results("02the_network.RData", c("data", "cfg", "exp_top","data_metrics"))
 exp_top <- network_results$exp_top
 
 show_saved_figure <- function(filename, network = exp_top) {
@@ -127,10 +127,18 @@ show_saved_figure <- function(filename, network = exp_top) {
   }
 }
 
+
 knitr::kable(data.frame(
   Rows = nrow(network_results$data),
-  Columns = ncol(network_results$data)
-), row.names = FALSE)
+  Columns = ncol(network_results$data),
+  "Number of cells" = network_results$data_metrics$n_cells,
+  Connectance = network_results$data_metrics$connectance,
+  "Sum of interactions" = network_results$data_metrics$total_weight,
+  "Mean of row marginals" =network_results$data_metrics$mean_row,
+  "Mean of col marginals" =network_results$data_metrics$mean_col,
+  H2 = network_results$data_metrics$h2
+), row.names = FALSE,
+  align = "ccc")
 ```
 
 ## Plot the matrix
@@ -337,8 +345,8 @@ This method shows all principal components, this changes the slope significantly
 ```{r saved-scree}
 scree_results <- read_results(
   "06gradient_scree.RData",
-  c("s", "k", "scree_slope_obs","obs_slope", "scree_ses_r2d", 
-"scree_ses_quasi" )
+  c( "scree_slope_obs","scree_ses_r2d", 
+"scree_ses_quasi", "removed_s" ,"total_comp" )
 )
 
 ```
@@ -348,10 +356,12 @@ scree_results <- read_results(
 ```{r scree-components-and-figure}
 knitr::kable(data.frame(
  `Observed scree slope` = scree_results$scree_slope_obs,
+ `Total components` = scree_results$total_comp,
+ `Removed components` = scree_results$removed_s,
  check.names = FALSE
 ), digits = 6, row.names = FALSE)
 
-show_saved_figure("scree_all.png")
+show_saved_figure("scree_normal.png")
 ```
 
 
@@ -367,7 +377,7 @@ knitr::kable(data.frame(
  check.names = FALSE
 ), digits = 6, row.names = FALSE)
 
-show_saved_figure("scree_cut.png")
+show_saved_figure("scree_log.png")
 ```
 
 ### Null models

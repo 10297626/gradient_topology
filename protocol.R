@@ -113,8 +113,8 @@ cfg <- network_configs[[network_choice]]
 # Load data and topology
 data <- as.matrix(read.csv2(here::here("Data", cfg$file), row.names = 1))
 exp_top <- cfg$top
-
 message("Loaded network: ", cfg$description)
+
 
 # Create the network's subfolder and ensure it exists
 output_dir <- file.path("Figures", exp_top)
@@ -137,6 +137,21 @@ data2
 vertex_attr(data2)
 edge_attr(data2)
 
+### Metrics #####
+#Calculating metrics for the Data
+data_metrics <-list(
+    #basic descriptors
+    n_rows = nrow(data),
+    n_cols = ncol(data),
+    n_cells = sum(data > 0, na.rm = TRUE),
+    connectance = networklevel(data, index = c("connectance")), 
+    # First order
+    total_weight = sum(data),
+    mean_row = mean(rowSums(data, na.rm = TRUE)),
+    mean_col = mean (colSums(data, na.rm = TRUE)),
+    h2 =  networklevel(data, index = c("H2"))
+)
+
 ## Plot the matrix ####
 
 
@@ -148,17 +163,31 @@ par(mfrow=c(1,2),oma = c(0, 0, 3, 0))
 
 visweb(data,
        type = "none",
-       labsize = 0.7
+       labsize = 1.2
        )
 mtext("Original matrix", side = 3, outer = TRUE, at = 0.25,
       line = -1.5, cex = 1.5, font = 2)
 
 visweb(data,
        type = "diagonal",
-       labsize = 0.7)
+       labsize = 1.2)
 mtext("Ordered matrix", side = 3, outer = TRUE, at = 0.75,
                            line = -1.5, cex = 1.5, font = 2)
 
+par(mfrow=c(1,1))
+dev.off()
+
+
+png(filename =  paste0(file_prefix,"_matrix_ordered.png"), res= 300, height= 4500, width= 3000)
+par(mfrow=c(1,1),oma = c(0, 0, 3, 0))
+visweb(data,
+       type = "diagonal",
+       prednames = FALSE,
+       preynames = FALSE,
+       xlab= "Espécies da coluna",
+       ylab= "Espécies da linha",
+       labsize =1.5,
+)
 par(mfrow=c(1,1))
 dev.off()
 
@@ -239,7 +268,6 @@ dev.off()
 
 save.image(here::here("Results/02the_network.RData"))
 #load(here::here("Results/02the_network.RData"))
-
 
 # Null models ##################################################################
 
@@ -342,7 +370,6 @@ cscore_ses_quasi <- list(
 )
 
 
-
 ## Distribution plots ####
 #Plot the observed value against the distribution of randomized values
 
@@ -357,6 +384,7 @@ hist(cscore_r2d$oecosimu$simulated[2, ],
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
+     cex.lab = 1.4,
      xlim = range(c(cscore_r2d$oecosimu$simulated[2, ], 
                     obs_low)))
 abline(v = obs_low, col = "red", lwd = 2)
@@ -372,6 +400,7 @@ hist(cscore_quasi$oecosimu$simulated[2, ],
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
+     cex.lab = 1.4,
      xlim = range(c(cscore_quasi$oecosimu$simulated[2, ], 
                     obs_low)))
 abline(v = obs_low, col = "red", lwd = 2)
@@ -395,6 +424,7 @@ hist(cscore_r2d$oecosimu$simulated[1, ],
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
+     cex.lab = 1.4,
      xlim = range(c(cscore_r2d$oecosimu$simulated[1, ], 
                     obs_high)))
 abline(v =obs_high, col = "red", lwd = 2)
@@ -410,6 +440,7 @@ hist(cscore_quasi$oecosimu$simulated[1, ],
      ylab = "Frequency",
      col = "lightgray",
      border = "white",
+     cex.lab = 1.4,
      xlim = range(c(cscore_quasi$oecosimu$simulated[1, ], 
                     obs_high)))
 abline(v = obs_high, col = "red", lwd = 2)
@@ -482,6 +513,7 @@ plot( dist_ord,cum_w, type="l", lwd=2,pch=20,axes = FALSE,
       col=rgb(0.2,0.1,0.5,0.9),
       xlim = c(0,1), ylim = c(0,1),
       xlab="Relative distance from rectangular diagonal",
+      cex.lab = 1.4,
       ylab="Cumulative values of interactions"
       )
 #This way the axis have more values
@@ -500,11 +532,12 @@ abline(h=1,col="black",lwd=2)
 abline(v=0,col="black",lwd=2)
 #to paint the area below the plot
 #A Area
-polygon(c(dist_ord ,rev(dist_ord)),
-        c(cum_w ,rev(dist_ord)),
-        col=rgb(0.2,0.1,0.5,0.2),  
-        border = NA
-        )
+polygon(
+  c(0, dist_ord, max(dist_ord), 0),
+  c(0, cum_w, 0, 0),
+  col = rgb(0.2, 0.4, 0.8, 0.3),
+  border = NA
+)
 text(x = 0.5,
      y = 0.6,
      labels="A",
@@ -585,7 +618,6 @@ diagonal_ses_r2d <- diagonal_r2d$oecosimu$z
 diagonal_ses_quasi <- diagonal_quasi$oecosimu$z
 
 
-
 ## Distribution plots ####
 #Plot the observed value against the distribution of randomized values
 
@@ -595,8 +627,9 @@ par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 hist(diagonal_r2d$oecosimu$simulated,
      main = "Diagonal Coefficient r2d",
      cex.main = 2,  
-     xlab = "Slope",
+     xlab = "CDD",
      ylab = "Frequency",
+     cex.lab = 1.4,
      col = "lightgray", border = "white",
      xlim = c(0,1))
 abline(v = diagonal_r2d$statistic, col = "red", lwd = 2)
@@ -606,8 +639,9 @@ legend("topright", legend = paste("Observed =", round(diagonal_r2d$statistic, 3)
 hist(diagonal_quasi$oecosimu$simulated,
      main = "Diagonal Coefficient quasi",
      cex.main = 2,  
-     xlab = "Slope",
+     xlab = "CDD",
      ylab = "Frequency",
+     cex.lab = 1.4,
      col = "lightgray", border = "white",
      xlim = c(0,1))
 abline(v = diagonal_quasi$statistic, col = "red", lwd = 2)
@@ -667,71 +701,105 @@ cut_slope <-function(x){
 ## First Approach: All data ###################################################
 # This part is mostly to see why it is needed to cut the tail of eigenvalues
 
-s  <- p_comp(data)
-k  <- seq_along(s)
+s_old  <- p_comp(data)
+k_old  <- seq_along(s_old)
 
 
 #The singular values of the Principal components often decrease exponentially, so by taking the natural logarithm of these values we get a linear relation
-pc <- log(s) ~k
-model <- lm(pc)
+pc_old <- log(s_old ) ~k_old
+model_old <- lm(pc_old)
 
 # Observed slope of log(scree values) vs index
-scree_slope_obs <- coef(model)[2]
-
-
-### Plotting the Principal Components and the Linear Regression Model
-
-png(filename = paste0(file_prefix, "_scree_all.png"), res= 300, height= 3000, width= 5000)
-par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
-
-plot(pc,
-     main = paste("Scree Slope Linear Model"),
-     xlab = "Principal Component",
-     ylab = "Log of eigenvalues",
-     pch = 19,
-     col = "black",
-     cex = 0.5
-     )
-
-abline(model, col = "red", lwd = 2)
-legend("topright", 
-       legend = paste("Slope =", round(scree_slope_obs, 3))
-       , col = "red", lwd = 2)
-
-plot(s~seq_along(s),
-     main = paste("Scree Slope"),
-     xlab = "Principal Component",
-     ylab = "Eigenvalues",
-     pch = 19,
-     col = "black",
-     cex = 0.5
-     )
-
-par(mfrow = c(1,1))
-
-invisible(capture.output(dev.off()))
+scree_slope_obs_old <- coef(model_old)[2]
 
 
 ## Second Approach: Variance cut ###################################################
 # For this approach we cut all retain only the eigenvalues that are necessary
 # to explain 95% of variance
 
- 
-ns <- variance_cut(s)
+ns <- variance_cut(s_old)
 k  <- seq_along(ns)
+
+total_comp <-length(s_old)
+removed_s <-  total_comp - length(ns)
 
 #The singular values of the Principal components often decrease exponentially, so by taking the natural logarithm of these values we get a linear relation
 pc <- log(ns) ~k
 model <- lm(pc)
 
-png(filename =  paste0(file_prefix,"_scree_cut.png"), res= 300, height= 3000, width= 5000)
+scree_slope_obs<- coef(model)[2]
+
+### Plotting the Principal Components x indices showing differenes between all 
+# components and variance cut
+y_lim <- c(0,max(s_old))
+x_lim <- c(0,max(k_old))
+png(filename = paste0(file_prefix, "_scree_normal.png"), res= 300, height= 3000, width= 5000)
 par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+
+
+plot(s_old~k_old,
+     main = paste("Scree plot all components"),
+     xlab = "Principal Component",
+     ylab = "Eigenvalues",
+     ylim =y_lim,
+     xlim =x_lim,
+     pch = 19,
+     col = "black",
+     cex.lab = 1.4,
+     cex = 0.5
+     )
+
+plot(ns~k,
+     main = paste("Scree plot variance cut"),
+     xlab = "Principal Component",
+     ylab = "Eigenvalues",
+     ylim =y_lim,
+     xlim =x_lim,
+     pch = 19,
+     col = "black",
+     cex.lab = 1.4,
+     cex = 0.5
+)
+
+par(mfrow = c(1,1))
+
+invisible(capture.output(dev.off()))
+
+### Plotting the log of Principal Components x indices showing differenes between 
+# all components and variance cut
+
+
+y_lim <-range (log(s_old))
+x_lim <- range(k_old)
+png(filename =  paste0(file_prefix,"_scree_log.png"), res= 300, height= 3000, width= 5000)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
+
+plot(pc_old,
+     main = paste("Scree Slope Linear Model"),
+     xlab = "Principal Component",
+     ylab = "Log of eigenvalues",
+     ylim =y_lim,
+     xlim =x_lim,
+     pch = 19,
+     col = "black",
+     cex.lab = 1.4,
+     cex = 0.5
+)
+
+abline(model_old, col = "red", lwd = 2)
+legend("topright", 
+       legend = paste("Slope =", round(coef(model_old)[2], 3))
+       , col = "red", lwd = 2)
+
 plot(pc,
      main = paste("Scree Slope Linear Model"),
      xlab = "Principal Component",
      ylab = "Log of eigenvalues",
+     ylim =y_lim,
+     xlim =x_lim,
      pch = 19,
      col = "black",
+     cex.lab = 1.4,
      cex = 0.5
 )
 
@@ -740,14 +808,6 @@ legend("topright",
        legend = paste("Slope =", round(coef(model)[2], 3))
        , col = "red", lwd = 2)
 
-plot(ns~k,
-     main = paste("Scree Slope"),
-     xlab = "Principal Component",
-     ylab = "Eigenvalues",
-     pch = 19,
-     col = "black",
-     cex = 0.5
-)
 
 par(mfrow = c(1,1))
 
@@ -784,9 +844,10 @@ par(mfrow = c(1, 2), mar = c(5, 5, 4, 2))
 hist(scree_r2d$oecosimu$simulated,
      main = "Scree slope r2d",
      cex.main = 2,  
-     xlab = "Slope",
+     xlab = "Scree Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
+     cex.lab = 1.4,
      xlim =  range(c(scree_r2d$oecosimu$simulated, 
                      obs_slope)))
 abline(v = obs_slope, col = "red", lwd = 2)
@@ -796,9 +857,10 @@ legend("topright", legend = paste("Observed =", round(obs_slope, 3),"\n SES: ",r
 hist(scree_quasi$oecosimu$simulated,
      main = "Scree slope quasi",
      cex.main = 2,  
-     xlab = "Slope",
+     xlab = "Scree Slope",
      ylab = "Frequency",
      col = "lightgray", border = "white",
+     cex.lab = 1.4,
      xlim = range(c(scree_quasi$oecosimu$simulated, 
                     obs_slope)))
 abline(v = obs_slope, col = "red", lwd = 2)
@@ -816,3 +878,5 @@ save.image(here::here("Results/06gradient_scree.RData"))
 #load(here::here("Results/06gradient_scree.RData"))
 
 message("Finised protocol. Knit Protocol.rmd ")
+
+    
