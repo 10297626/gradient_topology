@@ -76,7 +76,7 @@ save.image(here::here("Results/01setting_the_stage.RData"))
 
 
 # 1. Choose your network here: "gradient", "nested", or "compound"
-network_choice <- "gradient"
+network_choice <- "compound"
 
 # 2. Define your network configurations in a single lookup list
 network_configs <- list(
