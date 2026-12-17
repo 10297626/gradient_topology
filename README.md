@@ -44,7 +44,37 @@ If you use this repository in your work (software, paper, book, chapter, monogra
 
 The data and scripts provided here aim at making our study reproducible. You will find code to reproduce both the analyses and the figures, as well as the main supplementary material.
 
+## List of folders and files
 
+### **Data (folder)**
+
+1.  bezerra.csv -\> data frame of the network that represents Malpighiaceae oil-flowers and associated oil-collecting bees from a Brazilian steppe ("caatinga").
+2.  fonseca.csv -\> data frame of the network that represents ant-myrmecophyte associations in a Central Amazon tropical rainforest.
+3.  queiroz.csv -\> data frame of the network that represents interactions of nocturnal flower visitation (assumed to result in pollination) between bats, hawkmoths, and plants in a brazilian caatinga (xeric environment).
+
+### **Figures (folder)**
+
+1.  Compound (folder)
+2.  Gradient (folder)
+3.  Nested (folder)
+
+### **Results (folder)**
+
+Folder where the Rdata stages are saved
+
+1.  Data (folder)
+
+### **gradient (.Rproj file)**
+### **protocol (.R file)**
+### **protocol (.Rmd file)**
+
+## Instructions
+
+1.  Choose the analysis you want to reproduce and go to the respective folder;
+
+2.  Open the main script;
+
+3.  Follow the instructions provided in the script.
 
 Abra `gradient.Rproj` no RStudio. O projeto separa a execução das análises da
 produção do relatório:
