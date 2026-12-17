@@ -10,6 +10,8 @@ Authors: Henrique S. Bilbau & [Marco A. R. Mello](https://orcid.org/0000-0002-90
 
 E-mail: [henriquesb@usp.br](mailto:henriquesb@usp.br){.email}.
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25334179.svg)](https://doi.org/10.5281/zenodo.25334179)
+
 ## Disclaimer
 
 ### Purpose
